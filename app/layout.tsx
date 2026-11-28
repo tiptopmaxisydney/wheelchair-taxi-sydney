@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Lato, Inter } from "next/font/google";
+import localFont from "next/font/local";
 import Script from "next/script";
 import { AntdRegistry } from "@ant-design/nextjs-registry";
 import "./globals.css";
@@ -11,16 +11,24 @@ import AttributionTracker from "@/components/AttributionTracker";
 import { siteConfig } from "@/lib/siteConfig";
 import { GA_MEASUREMENT_ID } from "@/lib/ga4";
 
-const lato = Lato({
+// Self-hosted (latin subset) so builds never fetch from Google Fonts — on the staging
+// server Google returns /l/font?kit=...&skey=... URLs that Turbopack's next/font/google
+// loader fails to resolve ("next/font/google queries have exactly one entry").
+const lato = localFont({
+  src: [
+    { path: "./fonts/Lato-400-latin.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/Lato-700-latin.woff2", weight: "700", style: "normal" },
+  ],
   variable: "--font-lato",
-  subsets: ["latin"],
-  weight: ["400", "700"],
+  display: "swap",
 });
 
-const inter = Inter({
+const inter = localFont({
+  src: "./fonts/InterVariable-latin.woff2",
   variable: "--font-inter",
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
+  weight: "100 900",
+  style: "normal",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
