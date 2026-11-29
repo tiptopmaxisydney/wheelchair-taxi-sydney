@@ -21,8 +21,8 @@ export const siteConfig = {
     linkedin: "https://www.linkedin.com/company/tiptoptransport/",
   },
   apps: {
-    appStore: "https://apps.apple.com/us/app/tiptop-ride/id6739037902",
-    playStore: "https://play.google.com/store/apps/details?id=com.tiptop.ride",
+    appStore: "https://apps.apple.com/us/app/wheelchair-transport-sydney/id6821632067",
+    playStore: "https://play.google.com/store/apps/details?id=com.wheelchairtaxisydney.ride",
   },
   address: {
     street: "16/2A",

@@ -13,7 +13,7 @@ export default function AppSection() {
             <h2>Book Wheelchair Accessible Transport From Your Phone</h2>
             <p>
               Track your driver, save regular pickup addresses and manage recurring or{" "}
-              <Link href="/ndis-transport-sydney/">NDIS</Link> accessible transport bookings through the TipTop Ride
+              <Link href="/ndis-transport-sydney/">NDIS</Link> accessible transport bookings through the Wheelchair Transport Sydney
               app &ndash; available on iOS and Android.
             </p>
             <div className="wt-app-buttons">
