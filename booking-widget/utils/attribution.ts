@@ -11,6 +11,8 @@ const PARAM_KEYS = [
   "utm_term",
   "utm_content",
   "gclid",
+  "gbraid",
+  "wbraid",
   "fbclid",
 ] as const;
 
@@ -22,10 +24,35 @@ export interface Attribution {
   utm_term?: string;
   utm_content?: string;
   gclid?: string;
+  gbraid?: string;
+  wbraid?: string;
   fbclid?: string;
+  first_seen_at?: string;
   landing_page?: string;
   source_page?: string;
   source_page_title?: string;
+}
+
+// Google Ads attribution survives across visits: the last ad click (gclid / gbraid / wbraid /
+// utm_*) is also kept in a first-party cookie for 90 days, so a guest who clicks an ad today
+// and comes back to book next week is still credited to that campaign.
+const AD_COOKIE = "tt_ads";
+const AD_COOKIE_DAYS = 90;
+function readAdCookie(): Partial<Attribution> | null {
+  try {
+    const m = document.cookie.match(/(?:^|;\s*)tt_ads=([^;]*)/);
+    return m ? JSON.parse(decodeURIComponent(m[1])) : null;
+  } catch {
+    return null;
+  }
+}
+function writeAdCookie(value: Partial<Attribution>) {
+  try {
+    const secure = window.location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `${AD_COOKIE}=${encodeURIComponent(JSON.stringify(value))}; Max-Age=${AD_COOKIE_DAYS * 86400}; Path=/; SameSite=Lax${secure}`;
+  } catch {
+    // cookies blocked — sessionStorage still covers this visit
+  }
 }
 
 // Captures utm_*/gclid/fbclid from the current URL into sessionStorage. A fresh
@@ -46,11 +73,15 @@ export function captureAttribution() {
       }
     }
     if (hasParams || !sessionStorage.getItem(STORAGE_KEY)) {
-      const attribution: Attribution = {
-        brand: BRAND,
-        ...incoming,
-        landing_page: window.location.href,
-      };
+      // New visit without campaign params: fall back to the ad click saved in the cookie.
+      const saved = hasParams ? null : readAdCookie();
+      const attribution: Attribution = saved
+        ? { ...saved, brand: BRAND }
+        : { brand: BRAND, ...incoming, landing_page: window.location.href };
+      if (hasParams) {
+        attribution.first_seen_at = String(Date.now());
+        writeAdCookie({ ...incoming, landing_page: window.location.href.slice(0, 800), first_seen_at: attribution.first_seen_at });
+      }
       sessionStorage.setItem(STORAGE_KEY, JSON.stringify(attribution));
     }
   } catch {
