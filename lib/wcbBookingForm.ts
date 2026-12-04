@@ -569,8 +569,11 @@ export function attachBookingForm(form: HTMLFormElement, config: WCBConfig): () 
             status === "OK" && predictions
               ? predictions.map((p) => ({ source: "google" as const, label: cleanAddress(p.description) || p.description, placeId: p.place_id }))
               : [];
-          const seen = new Set(localHits.map((o) => o.label.trim().toLowerCase()));
-          show([...localHits, ...google.filter((o) => !seen.has(o.label.trim().toLowerCase()))]);
+          // A Google suggestion for an address we already have saved is dropped, so it shows once, as "S".
+          // Punctuation and a trailing ", Australia" don't make it a different address.
+          const addressKey = (v: string) => v.toLowerCase().replace(/[.,']/g, "").replace(/\s+/g, " ").trim().replace(/ australia$/, "");
+          const seen = new Set(localHits.map((o) => addressKey(o.label)));
+          show([...localHits, ...google.filter((o) => !seen.has(addressKey(o.label)))]);
         }
       );
     }
