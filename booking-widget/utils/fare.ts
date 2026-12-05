@@ -52,7 +52,7 @@ export function computeFare(vehicleInfo: IVehicleDetails | undefined, extras: Fa
   // is_wheelchair_vehicle handling in pricing.service.ts / booking.service.ts).
   const gstAmount = vehicleInfo?.is_wheelchair_vehicle
     ? 0
-    : ((vehicleInfo?.base_fee || 0) + equipmentAmount + (vehicleInfo?.airport_toll || 0)) * (Number(vehicleInfo?.tax_percentage) / 100 || 0);
+    : ((vehicleInfo?.base_fee || 0) + equipmentAmount) * (Number(vehicleInfo?.tax_percentage) / 100 || 0);
   const tripAmount = (vehicleInfo?.base_fee || 0) - (vehicleInfo?.toll_charges || 0);
   // Wheelchair-taxi fares also carry no government levy on top (all-inclusive table fare).
   const govLevyAmount = vehicleInfo?.is_wheelchair_vehicle ? 0 : (vehicleInfo?.gov_levy || 0);
