@@ -190,6 +190,24 @@ const BookingWizard: React.FC<BookingWizardProps> = ({
     setTimeout(() => document.getElementById("passengers-section")?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
   };
 
+  // Every step change (Next, Back, or clicking a completed step) brings the top of the form into
+  // view, below any fixed/sticky site header. Skipped on first load so the page doesn't jump.
+  const lastStepRef = useRef(currentStep);
+  useEffect(() => {
+    if (lastStepRef.current === currentStep) return;
+    lastStepRef.current = currentStep;
+    const id = window.setTimeout(() => {
+      const formTop = document.getElementById("top-booking-form");
+      if (!formTop) return;
+      const header = document.querySelector("header");
+      const headerPos = header ? getComputedStyle(header).position : "";
+      const offset = header && (headerPos === "fixed" || headerPos === "sticky") ? header.getBoundingClientRect().height : 0;
+      const y = formTop.getBoundingClientRect().top + window.scrollY - offset - 12;
+      window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
+    }, 60);
+    return () => window.clearTimeout(id);
+  }, [currentStep]);
+
   const handleNext = async () => {
     try {
       if (currentStep === 1) {
