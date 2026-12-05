@@ -230,6 +230,7 @@
   font-size: 0.95rem;
 }
 .tt-app-fare-card caption {
+  caption-side: top;
   text-align: left;
   font-size: 0.75rem;
   text-transform: uppercase;
