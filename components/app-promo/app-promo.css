@@ -445,3 +445,20 @@
   color: var(--ap-highlight);
   font-weight: 700;
 }
+
+/* Sites with a CSS reset (Tailwind preflight / Bootstrap) strip these defaults — set them explicitly. */
+.tt-app-icon {
+  display: inline-block;
+  vertical-align: -0.125em;
+  flex-shrink: 0;
+}
+.tt-app-section h2,
+.tt-app-confirm h2 {
+  font-weight: 800;
+}
+.tt-app-section p {
+  margin: 0 0 12px;
+}
+.tt-app-section .tt-app-lead {
+  margin-bottom: 10px;
+}
