@@ -487,6 +487,17 @@ export default function TiptopBookingForm() {
             form={form}
             layout="vertical"
             onFinish={handleSubmit}
+            // Book Now re-checks the journey form. Without this a failed check did nothing at all;
+            // now the customer sees what's wrong and is taken back to that step.
+            onFinishFailed={({ errorFields }) => {
+              const first = errorFields?.[0];
+              const name = String(first?.name?.[0] ?? "");
+              const step2Fields = ["vehicle_id", "airline", "flight_number", "flight_arrival_time", "arrival_date"];
+              setCurrentStep(step2Fields.includes(name) ? 2 : 1);
+              message.error(first?.errors?.[0] || "Please check your journey details.");
+              track("validation_failed", { step: 4, fields: (errorFields || []).map((f: any) => String(f?.name?.[0] ?? "")).filter(Boolean) });
+              setTimeout(() => document.querySelector(".ant-form-item-has-error")?.scrollIntoView({ behavior: "smooth", block: "center" }), 200);
+            }}
             className="create-booking"
             initialValues={{ date: dayjs() }}
           >
