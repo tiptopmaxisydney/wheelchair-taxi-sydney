@@ -3,7 +3,7 @@
 // Port of tiptopnextjs's src/components/booking-form.tsx — same wizard, same fields,
 // same live-pricing calls, same Stripe payment flow. See booking-widget's other files
 // for the rest of the port; deviations from the source are documented per-file.
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { setStripeKey } from "@/booking-widget/utils/stripeKey";
 import Image from "next/image";
 import BookingWizard from "@/booking-widget/components/BookingWizard";
@@ -19,6 +19,7 @@ import StripeElement from "@/booking-widget/components/StripeCheckout";
 import { useRouter, useSearchParams } from "next/navigation";
 import dayjs from "dayjs";
 import { getAttribution, getCurrentPage } from "@/booking-widget/utils/attribution";
+import { emitPricingStatus, errorCategory, PRICING_RETRY_EVENT, reportFailure, supportReference, track } from "@/booking-widget/utils/monitor";
 
 interface BookingFormProps {
   pickupLatLng: {
@@ -217,6 +218,7 @@ export default function TiptopBookingForm() {
       const amount = result?.amount;
 
       if (clientSecret) {
+        track("checkout_started", { vehicle_type: selectedVehicle?.vehicle_name || undefined, fare: Number(amount) || undefined });
         // Stored (rather than passed via component state) because redirect-based
         // payment methods (e.g. 3D Secure) bounce the browser through a full page
         // navigation back to /thank-you — this component unmounts, so sessionStorage
@@ -244,7 +246,16 @@ export default function TiptopBookingForm() {
     } catch (error) {
       console.error(error);
       setLoadingSubmit(false);
-      message.error("Error while creating the booking.");
+      // Nothing was charged: the booking request itself failed. Tell the customer how to still book.
+      const ref = supportReference();
+      const info = errorCategory(error);
+      track("booking_submission_failed", { ...info, ref });
+      reportFailure("booking_submission", { ...info, ref });
+      const serverMsg = (error as any)?.response?.body?.message;
+      message.error({
+        content: `${typeof serverMsg === "string" && (error as any)?.status < 500 ? serverMsg : "We couldn't create your booking."} You haven't been charged. Please try again or call 02 9669 9390 (ref ${ref}).`,
+        duration: 10,
+      });
     }
   };
 
@@ -259,22 +270,57 @@ export default function TiptopBookingForm() {
     }
   };
 
+  // Last real price request (with addresses), so the recovery panel's "Try again" can re-send it.
+  const lastPricingPayloadRef = useRef<any>(null);
+
   const fetchVehiclesPricing = useCallback(
     async (payload?: any) => {
+      // Without addresses this is only the page-load preview of the vehicle list: no tracking, and
+      // a failure is silent (the customer hasn't asked for a price yet).
+      const real = !!(payload?.pick_up_lat && payload?.drop_lat);
+      const t0 = Date.now();
+      if (real) {
+        lastPricingPayloadRef.current = payload;
+        track("pricing_requested");
+        emitPricingStatus({ state: "loading" });
+      }
       try {
         const response = await henceforthApi.createBooking.getVehiclesPricing(
           payload
         );
-        setVehicleDetails(response.data);
+        const list = Array.isArray(response?.data) ? response.data : [];
+        if (real && !list.length) throw Object.assign(new Error("No vehicles priced"), { status: 200, monitorCategory: "empty" });
+        setVehicleDetails(list);
         setLoadingPrices(false);
-      } catch (error) {
+        if (real) {
+          track("pricing_loaded", { duration_ms: Date.now() - t0, vehicles_count: list.length });
+          emitPricingStatus({ state: "ok" });
+        }
+      } catch (error: any) {
         console.error(error);
-        message.error("Error fetching vehicle pricing");
         setLoadingPrices(false);
+        if (!real) return;
+        // Don't leave the page-load preview prices (0 km) on screen as if they were a quote.
+        setVehicleDetails([]);
+        const ref = supportReference();
+        const info = error?.monitorCategory ? { error_category: error.monitorCategory, http_status: 200 } : errorCategory(error);
+        track("pricing_failed", { ...info, duration_ms: Date.now() - t0, ref });
+        reportFailure("pricing", { ...info, duration_ms: Date.now() - t0, ref });
+        emitPricingStatus({ state: "failed", ref, category: info.error_category });
       }
     },
     []
   );
+
+  useEffect(() => {
+    const onRetry = () => {
+      if (!lastPricingPayloadRef.current) return;
+      setLoadingPrices(true);
+      fetchVehiclesPricing(lastPricingPayloadRef.current);
+    };
+    window.addEventListener(PRICING_RETRY_EVENT, onRetry);
+    return () => window.removeEventListener(PRICING_RETRY_EVENT, onRetry);
+  }, [fetchVehiclesPricing]);
 
   useEffect(() => {
     fetchVehicleCategories();

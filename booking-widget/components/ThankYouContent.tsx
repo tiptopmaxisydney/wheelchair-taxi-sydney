@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { loadStripe } from "@stripe/stripe-js/pure";
+import { track } from "@/booking-widget/utils/monitor";
 import {
   FaCheckCircle,
   FaMapMarkerAlt,
@@ -58,23 +59,44 @@ export default function ThankYouContent() {
   const [booking, setBooking] = useState<BookingSummary | null>(null);
 
   useEffect(() => {
+    let stored: BookingSummary | null = null;
     try {
-      const stored = sessionStorage.getItem("tiptop_last_booking");
-      if (stored) setBooking(JSON.parse(stored));
+      const raw = sessionStorage.getItem("tiptop_last_booking");
+      if (raw) stored = JSON.parse(raw);
+      if (stored) setBooking(stored);
     } catch {
       // ignore — malformed/unavailable sessionStorage, just show the generic message
     }
 
+    // Website Monitoring: count each paid booking once (a refresh of /thank-you shouldn't double count).
+    const reportCompleted = () => {
+      if (!stored?.booking_id) return;
+      try {
+        const key = `tt_mon_confirmed_${stored.booking_id}`;
+        if (sessionStorage.getItem(key)) return;
+        sessionStorage.setItem(key, "1");
+      } catch {
+        // sessionStorage unavailable — still report
+      }
+      track("booking_confirmed", { fare: Number((stored as any).amount) || undefined, vehicle_type: (stored as any).vehicle_name || undefined });
+    };
+
     const clientSecret = new URLSearchParams(window.location.search).get(
       "payment_intent_client_secret"
     );
-    if (!clientSecret) return;
+    if (!clientSecret) {
+      reportCompleted();
+      return;
+    }
 
     setPaymentStatus("checking");
     loadStripe(getStripeKey()).then(async (stripe) => {
       if (!stripe) return;
       const { paymentIntent } = await stripe.retrievePaymentIntent(clientSecret);
-      setPaymentStatus(paymentIntent?.status === "succeeded" ? "confirmed" : "failed");
+      const ok = paymentIntent?.status === "succeeded";
+      setPaymentStatus(ok ? "confirmed" : "failed");
+      if (!ok) track("payment_failed", { error_category: String(paymentIntent?.status || "unknown").slice(0, 40) });
+      if (ok) reportCompleted();
     }).catch((err) => {
       // Stripe.js blocked or offline: don't leave the page stuck on "checking".
       console.warn("Could not verify payment status", err);

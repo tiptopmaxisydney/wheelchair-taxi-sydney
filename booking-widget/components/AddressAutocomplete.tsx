@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from "react";
 import { AutoComplete, Input } from "antd";
 import { SavedAddress, center, country } from "@/booking-widget/utils/api";
 import { loadGoogleMapScript } from "@/booking-widget/utils/CommonFunctions";
+import { track } from "@/booking-widget/utils/monitor";
 
 export interface AddressSelection {
   address: string;
@@ -153,6 +154,7 @@ const AddressAutocomplete: React.FC<AddressAutocompleteProps & { biasField?: "pi
           (predictions, status) => {
             if (status !== google.maps.places.PlacesServiceStatus.OK || !predictions) {
               if (status !== google.maps.places.PlacesServiceStatus.ZERO_RESULTS) {
+                track("address_lookup_failed", { error_category: "google_places", error_code: String(status).slice(0, 40) });
                 console.log("Google predictions status", status);
               }
               return resolve([]);

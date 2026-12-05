@@ -11,6 +11,9 @@ import Step2PassengerVehicle, { specialOptionsShown } from "./Step2PassengerVehi
 import Step4YourDetails from "./Step4YourDetails";
 import Step5ConfirmBook from "./Step5ConfirmBook";
 import PolicyDrawers from "./PolicyDrawers";
+import PricingErrorPanel from "./PricingErrorPanel";
+import { track } from "@/booking-widget/utils/monitor";
+import { fareTotal } from "@/booking-widget/utils/monitorFare";
 import BookingSummaryPanel from "./BookingSummaryPanel";
 import { isLuggageAnswered, isSpecialAnswered, LUGGAGE_REQUIRED_MESSAGE, SPECIAL_REQUIRED_MESSAGE } from "@/booking-widget/utils/luggage";
 import { Stop } from "./Step1JourneyDetails";
@@ -182,6 +185,7 @@ const BookingWizard: React.FC<BookingWizardProps> = ({
 
   const handleSelectVehicle = (vehicle: IVehicleDetails) => {
     form.setFieldValue("vehicle_id", vehicle?.vehicle_id?._id);
+    track("vehicle_selected", { vehicle_type: vehicle?.vehicle_name || undefined, fare: fareTotal(vehicle) });
     // Take the customer straight to the next thing to fill in (the vehicle list is above it).
     setTimeout(() => document.getElementById("passengers-section")?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
   };
@@ -202,8 +206,13 @@ const BookingWizard: React.FC<BookingWizardProps> = ({
             : []),
         ];
         await form.validateFields(fields);
+        track("journey_details_completed", {
+          journey_type: isReturnTrip ? "return" : "one_way",
+          booking_type: isAirportTransfer ? "airport" : "general",
+        });
       } else if (currentStep === 2) {
         if (!vehicleInfo) {
+          track("validation_failed", { step: 2, fields: ["vehicle"] });
           message.error("Please choose a vehicle first.");
           document.getElementById("vehicles-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
           return;
@@ -217,16 +226,22 @@ const BookingWizard: React.FC<BookingWizardProps> = ({
         setLuggageError(!luggageOk);
         setSpecialError(!specialOk);
         if (!luggageOk || !specialOk) {
+          track("validation_failed", { step: 2, fields: [...(!luggageOk ? ["luggage"] : []), ...(!specialOk ? ["special_requirements"] : [])] });
           message.error(!luggageOk ? LUGGAGE_REQUIRED_MESSAGE : SPECIAL_REQUIRED_MESSAGE);
           document.getElementById(!luggageOk ? "luggage-section" : "special-section")?.scrollIntoView({ behavior: "smooth", block: "center" });
           return;
         }
+        track("extras_selected", { vehicle_type: vehicleInfo?.vehicle_name || undefined });
       } else if (currentStep === 3) {
         await form2.validateFields(["name", "phone", "email", "country_code"]);
+        track("passenger_details_completed");
       }
       setCurrentStep(Math.min(currentStep + 1, 4));
-    } catch (err) {
-      console.error("Validate Failed:", err);
+    } catch (err: any) {
+      // Field NAMES only (never what the customer typed).
+      const fields = Array.isArray(err?.errorFields) ? err.errorFields.map((f: any) => String(f?.name?.[0] ?? "")).filter(Boolean) : [];
+      if (fields.length) track("validation_failed", { step: currentStep, fields });
+      else console.error("Validate Failed:", err);
     }
   };
 
@@ -275,9 +290,18 @@ const BookingWizard: React.FC<BookingWizardProps> = ({
   useEffect(() => {
     const el = wizardRef.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(([entry]) => document.body.classList.toggle("tt-booking-in-view", entry.isIntersecting), { threshold: 0.05 });
+    const io = new IntersectionObserver(([entry]) => {
+      document.body.classList.toggle("tt-booking-in-view", entry.isIntersecting);
+      if (entry.isIntersecting) track("booking_form_viewed", {}, { onceKey: "viewed" });
+    }, { threshold: 0.05 });
+    // First interaction with the form = the customer started a booking.
+    const onStart = () => track("booking_started", {}, { onceKey: "started" });
+    el.addEventListener("focusin", onStart, { once: true });
+    el.addEventListener("pointerdown", onStart, { once: true });
     io.observe(el);
     return () => {
+      el.removeEventListener("focusin", onStart);
+      el.removeEventListener("pointerdown", onStart);
       io.disconnect();
       document.body.classList.remove("tt-booking-in-view");
     };
@@ -317,6 +341,7 @@ const BookingWizard: React.FC<BookingWizardProps> = ({
 
       <Form form={form2} component={false}>
         <div className={currentStep === 2 ? "" : "hidden"}>
+          <PricingErrorPanel />
           <Step2PassengerVehicle
             vehicleDetails={vehicleDetails}
             loadingPrices={loadingPrices}

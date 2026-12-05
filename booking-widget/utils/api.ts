@@ -52,7 +52,10 @@ const requests = {
 
 const createBooking = {
   getVehiclesTypesListing: () => requests.get("vehicle/active/vehicles"),
-  getVehiclesPricing: (data: Object = {}) => requests.post("booking/web/vehicle/pricing", data),
+  // 30 s to start answering, 45 s overall: a hung request now fails (and shows the recovery panel)
+  // instead of spinning forever.
+  getVehiclesPricing: (data: Object = {}) =>
+    superagent.post(`${API_ROOT}booking/web/vehicle/pricing`, data).use(tokenPlugin).timeout({ response: 30000, deadline: 45000 }).then(responseBody),
   book: (data: Object = {}) => requests.post("booking/web/app", data),
   getAirlines: () => requests.get("booking/web/airlines"),
   getAirports: () => requests.get("booking/web/airports"),

@@ -3,6 +3,7 @@
 import { useBookingContext } from "@/booking-widget/context/Provider";
 import { useStripe, useElements, PaymentElement } from "@stripe/react-stripe-js";
 import { Button, Modal } from "antd";
+import { track } from "@/booking-widget/utils/monitor";
 import { useEffect, useState } from "react";
 
 const CheckoutForm = ({ amount, onPaymentSuccess, isModalOpen, onClose, onCancel }: any) => {
@@ -33,6 +34,8 @@ const CheckoutForm = ({ amount, onPaymentSuccess, isModalOpen, onClose, onCancel
       });
 
       if (error) {
+        // Category only (Stripe's error type / decline code) — never card details.
+        track("payment_failed", { error_category: String(error?.type || "payment_error").slice(0, 40), error_code: error?.decline_code || error?.code || undefined });
         Toast.error(error?.message);
       } else if (paymentIntent?.status === "succeeded") {
         onPaymentSuccess();
