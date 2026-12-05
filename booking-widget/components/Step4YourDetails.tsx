@@ -26,12 +26,14 @@ interface Step4YourDetailsProps {
 const Step4YourDetails: React.FC<Step4YourDetailsProps> = ({ form }) => {
   const watchedEmail = Form.useWatch("email", form);
   return (
-    <div>
+    // Desktop: a comfortable form width rather than three fields stretched edge to edge.
+    <div className="md:max-w-[560px]">
       <div className="flex items-center gap-2 mb-4">
         <PassengerIcon />
         <span className="fw-semibold text-[#0d1b2e]">Passenger details</span>
       </div>
 
+      <label className="block text-xs font-medium text-slate-500 mb-1">Passenger name</label>
       <div className="flex items-center gap-2 border border-slate-200 rounded-xl px-3 h-[44px] transition-colors focus-within:border-[#0d1b2e] focus-within:ring-2 focus-within:ring-[#0d1b2e]/10">
         <span className="flex-shrink-0 flex items-center">
           <PassengerIcon />
@@ -51,13 +53,15 @@ const Step4YourDetails: React.FC<Step4YourDetailsProps> = ({ form }) => {
             size="large"
             variant="borderless"
             placeholder="Passenger Name*"
+            autoComplete="name"
             className="!p-0 placeholder-gray-500 text-base"
           />
         </Form.Item>
       </div>
       <FormFieldError form={form} name="name" />
 
-      <div className="phone_input_detail flex items-center gap-2 border border-slate-200 rounded-xl px-3 h-[44px] mt-3 transition-colors focus-within:border-[#0d1b2e] focus-within:ring-2 focus-within:ring-[#0d1b2e]/10">
+      <label className="block text-xs font-medium text-slate-500 mb-1 mt-3">Mobile number</label>
+      <div className="phone_input_detail flex items-center gap-2 border border-slate-200 rounded-xl px-3 h-[44px] transition-colors focus-within:border-[#0d1b2e] focus-within:ring-2 focus-within:ring-[#0d1b2e]/10">
         <span className="flex-shrink-0 flex items-center">
           <CallIcon />
         </span>
@@ -101,7 +105,9 @@ const Step4YourDetails: React.FC<Step4YourDetailsProps> = ({ form }) => {
             type="text"
             size="large"
             maxLength={10}
-            placeholder="Enter your phone number*"
+            placeholder="e.g. 412 345 678*"
+            inputMode="tel"
+            autoComplete="tel-national"
             className="w-100 !p-0 bg-transparent text-base input-placeholder"
             onPaste={(e) => {
               e.preventDefault();
@@ -119,9 +125,10 @@ const Step4YourDetails: React.FC<Step4YourDetailsProps> = ({ form }) => {
         </Form.Item>
       </div>
       <FormFieldError form={form} name="phone" />
-      <small className="text-slate-400">Note: Please insert your phone number without the initial 0</small>
+      <small className="text-slate-400">We&apos;ll text your booking updates here. A leading 0 is removed for you.</small>
 
-      <div className="flex items-center gap-2 border border-slate-200 rounded-xl px-3 h-[44px] mt-3 transition-colors focus-within:border-[#0d1b2e] focus-within:ring-2 focus-within:ring-[#0d1b2e]/10">
+      <label className="block text-xs font-medium text-slate-500 mb-1 mt-3">Email <span className="font-normal text-slate-400">(your booking confirmation is sent here)</span></label>
+      <div className="flex items-center gap-2 border border-slate-200 rounded-xl px-3 h-[44px] transition-colors focus-within:border-[#0d1b2e] focus-within:ring-2 focus-within:ring-[#0d1b2e]/10">
         <span className="flex-shrink-0 flex items-center [&_svg]:w-6 [&_svg]:h-6">
           <EmailIcon />
         </span>

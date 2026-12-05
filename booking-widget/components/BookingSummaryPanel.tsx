@@ -1,5 +1,6 @@
 "use client";
 
+import { luggageSummary } from "@/booking-widget/utils/luggage";
 import { Form, FormInstance } from "antd";
 import { IVehicleDetails } from "@/booking-widget/interfaces/createBooking";
 import { computeFare } from "@/booking-widget/utils/fare";
@@ -160,6 +161,8 @@ const BookingSummaryPanel: React.FC<BookingSummaryPanelProps> = ({
 
   const chosen = [
     passenger?.passenger ? plural(Number(passenger.passenger), "passenger") : null,
+    // Luggage is always answered by now: show "No luggage" rather than leaving it out.
+    luggageSummary(passenger) === "No luggage" ? "No luggage" : null,
     passenger?.luggage ? plural(Number(passenger.luggage), "suitcase") : null,
     passenger?.handbags ? plural(Number(passenger.handbags), "hand bag") : null,
   ].filter(Boolean).join(" · ");

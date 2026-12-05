@@ -10,8 +10,11 @@ import PramIcon from "@/booking-widget/components/icons/PramIcon";
 import FlightIcon from "@/booking-widget/components/icons/FlightIcon";
 import ClockIcon from "@/booking-widget/components/icons/ClockIcon";
 import Counter from "@/booking-widget/components/Counter";
+import LuggageCounter from "@/booking-widget/components/LuggageCounter";
+import { isAnswered, LUGGAGE_REQUIRED_MESSAGE, SPECIAL_REQUIRED_MESSAGE } from "@/booking-widget/utils/luggage";
 import { IVehicleDetails } from "@/booking-widget/interfaces/createBooking";
-import { DatePicker, Form, FormInstance, Input, Select } from "antd";
+import { Checkbox, DatePicker, Form, FormInstance, Input, Select } from "antd";
+import { useEffect } from "react";
 import VehicleCard from "./VehicleCard";
 
 const TextArea = Input.TextArea;
@@ -36,6 +39,21 @@ interface Step2PassengerVehicleProps {
   onPramChange: (value: number) => void;
   airlineOptions: { label: string; options: { value: string; label: string }[] }[];
   airlineOptionsLoading: boolean;
+  isReturnTrip: boolean;
+  // Next Step was pressed with luggage not answered: highlight what's missing.
+  luggageError: boolean;
+  // Same for child seats / baby capsules / wheelchairs.
+  specialError: boolean;
+}
+
+/** Which special-requirement counters this vehicle offers (only those must be answered). */
+export function specialOptionsShown(vehicleInfo?: IVehicleDetails) {
+  // This site's own rule: an option is offered whenever the vehicle has a charge and a max for it.
+  return {
+    seat: vehicleInfo?.child_seat_charges != null && Number(vehicleInfo?.max_babyseat ?? 2) > 0,
+    capsule: vehicleInfo?.child_capsule_charges != null && Number(vehicleInfo?.max_babycapsule ?? 2) > 0,
+    chair: vehicleInfo?.wheel_chair_charges != null && Number(vehicleInfo?.max_wheelchair ?? 2) > 0,
+  };
 }
 
 const Step2PassengerVehicle: React.FC<Step2PassengerVehicleProps> = ({
@@ -58,6 +76,9 @@ const Step2PassengerVehicle: React.FC<Step2PassengerVehicleProps> = ({
   onPramChange,
   airlineOptions,
   airlineOptionsLoading,
+  isReturnTrip,
+  luggageError,
+  specialError,
 }) => {
   const effectiveMaxHandbags = Number(vehicleInfo?.handbags);
   const effectiveMaxBabyseat = Number(vehicleInfo?.max_babyseat ?? 2);
@@ -65,9 +86,12 @@ const Step2PassengerVehicle: React.FC<Step2PassengerVehicleProps> = ({
   const effectiveMaxWheelchairs = Number(vehicleInfo?.max_wheelchair ?? 2);
   const effectiveMaxPram = Number(vehicleInfo?.max_pram ?? 2);
 
-  const showBabyseat = vehicleInfo?.child_seat_charges != null && effectiveMaxBabyseat > 0;
-  const showBabycapsule = vehicleInfo?.child_capsule_charges != null && effectiveMaxBabycapsule > 0;
-  const showWheelchair = vehicleInfo?.wheel_chair_charges != null && effectiveMaxWheelchairs > 0;
+  // Fleet rules (same as the customer app): Sedan carries no baby seats/capsules or wheelchairs,
+  // SUV carries no wheelchairs, even when the backend still returns charges/max for them.
+  const shownOptions = specialOptionsShown(vehicleInfo);
+  const showBabyseat = shownOptions.seat;
+  const showBabycapsule = shownOptions.capsule;
+  const showWheelchair = shownOptions.chair;
   const hasEquipmentOptions = showBabyseat || showBabycapsule || showWheelchair;
 
   // ── Flight Details (Airport Pickup only) — fields live on `form` (Step 1's
@@ -78,14 +102,66 @@ const Step2PassengerVehicle: React.FC<Step2PassengerVehicleProps> = ({
   const transferPointValue = Form.useWatch("transfer_point", form);
   const isAirportPickup = bookingTransferType === "airport_transfer" && transferPointValue === "pickup";
 
+  // ── Luggage: each counter starts unanswered (null); "No luggage" answers all three with 0.
+  const largeValue = Form.useWatch("luggage", form2);
+  const handValue = Form.useWatch("handbags", form2);
+  const pramValue = Form.useWatch("no_of_pram", form2);
+  const noLuggage = !!Form.useWatch("no_luggage", form2);
+  const setLuggage = (field: "luggage" | "handbags" | "no_of_pram", value: number) => {
+    form2.setFieldValue(field, value);
+    if (value > 0 && noLuggage) form2.setFieldValue("no_luggage", false);
+    if (field === "no_of_pram") onPramChange(value);
+  };
+  const toggleNoLuggage = (checked: boolean) => {
+    form2.setFieldValue("no_luggage", checked);
+    if (checked) {
+      form2.setFieldsValue({ luggage: 0, handbags: 0 });
+      onPramChange(0);
+    }
+  };
+  // A counter this vehicle can't take any of (max 0) is answered as 0 by itself.
+  useEffect(() => {
+    if (!vehicleInfo) return;
+    if (effectiveMaxPram <= 0 && !isAnswered(pramValue)) onPramChange(0);
+    if (effectiveMaxHandbags <= 0 && !isAnswered(handValue)) form2.setFieldValue("handbags", 0);
+    if (maxLuggage <= 0 && !isAnswered(largeValue)) form2.setFieldValue("luggage", 0);
+  }, [vehicleInfo, effectiveMaxPram, effectiveMaxHandbags, maxLuggage, pramValue, handValue, largeValue, form2, onPramChange]);
+  const missing = (v: unknown) => luggageError && !noLuggage && !isAnswered(v);
+
+  // ── Special requirements: same rule as luggage for the options this vehicle offers ──
+  const seatValue = Form.useWatch("no_of_childseat", form2);
+  const capsuleValue = Form.useWatch("no_of_childcapsule", form2);
+  const chairValue = Form.useWatch("no_of_wheelchair", form2);
+  const noSpecial = !!Form.useWatch("no_special", form2);
+  const setSpecial = (field: "no_of_childseat" | "no_of_childcapsule" | "no_of_wheelchair", value: number) => {
+    if (field === "no_of_childseat") onChildSeatChange(value);
+    else if (field === "no_of_childcapsule") onChildCapsuleChange(value);
+    else form2.setFieldValue("no_of_wheelchair", value);
+    if (value > 0 && noSpecial) form2.setFieldValue("no_special", false);
+  };
+  const toggleNoSpecial = (checked: boolean) => {
+    form2.setFieldValue("no_special", checked);
+    if (!checked) return;
+    if (showBabyseat) onChildSeatChange(0);
+    if (showBabycapsule) onChildCapsuleChange(0);
+    if (showWheelchair) form2.setFieldValue("no_of_wheelchair", 0);
+  };
+  const specialMissing = (shown: boolean, v: unknown) => specialError && shown && !noSpecial && !isAnswered(v);
+  const showSpecialError = specialMissing(showBabyseat, seatValue) || specialMissing(showBabycapsule, capsuleValue) || specialMissing(showWheelchair, chairValue);
+  const showLuggageError = missing(largeValue) || missing(handValue) || missing(pramValue);
+
   // Only the wheelchair-accessible vehicle is offered here — this widget exists
-  // specifically for wheelchair taxi bookings, so the other vehicle categories the
-  // pricing API returns aren't relevant choices for this flow.
+  // specifically for wheelchair taxi bookings.
   const wheelchairVehicles = vehicleDetails?.filter((vehicle) => vehicle.is_wheelchair_vehicle) ?? [];
+
+  // Wheelchair taxi bookings start with 1 wheelchair (an answer, not a blank) — the customer can change it.
+  useEffect(() => {
+    if (showWheelchair && !isAnswered(chairValue)) form2.setFieldValue("no_of_wheelchair", 1);
+  }, [showWheelchair, chairValue, form2]);
 
   return (
     <div>
-      <h3 className="fw-semibold mb-2">Choose your vehicle</h3>
+      <h3 id="vehicles-section" className="fw-semibold mb-2 scroll-mt-24">Choose your vehicle</h3>
       <div className="grid grid-cols-1 gap-2.5 mb-4">
         {wheelchairVehicles.length > 0 ? (
           <>
@@ -113,12 +189,12 @@ const Step2PassengerVehicle: React.FC<Step2PassengerVehicleProps> = ({
 
       {vehicleInfo && (
         <div>
-          <h3 className="fw-semibold mb-2">Passengers &amp; luggage</h3>
+          <h3 id="passengers-section" className="fw-semibold mb-2 scroll-mt-24">Passengers</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-4">
             <Counter
               key={`passenger-${maxPassenger}`}
               name="passenger"
-              label="No. of passengers"
+              label="Passengers"
               description={`Maximum ${maxPassenger}`}
               icon={<PeoplesIcon />}
               initialValue={Math.min(Number(form2.getFieldValue("passenger")) || 1, maxPassenger)}
@@ -128,95 +204,123 @@ const Step2PassengerVehicle: React.FC<Step2PassengerVehicleProps> = ({
                 form2.setFieldValue("passenger", value);
               }}
             />
-            <Counter
-              key={`luggage-${maxLuggage}`}
-              name="luggage"
-              label="No. of large suitcases"
-              description={`Maximum ${maxLuggage}`}
-              icon={<SuitCaseIcon />}
-              initialValue={Math.min(Number(form2.getFieldValue("luggage")) || 0, maxLuggage)}
-              min={0}
-              max={maxLuggage}
-              onChange={(value) => {
-                form2.setFieldValue("luggage", value);
-              }}
-            />
-            <Counter
-              key={`pram-${effectiveMaxPram}`}
-              name="no_of_pram"
-              label="No. of Prams/Strollers"
-              description={effectiveMaxPram > 0 ? `Maximum ${effectiveMaxPram} · each pram uses one large suitcase slot` : "Not available for this vehicle"}
-              icon={<PramIcon />}
-              initialValue={Math.min(Number(form2.getFieldValue("no_of_pram")) || 0, effectiveMaxPram)}
-              min={0}
-              max={effectiveMaxPram}
-              onChange={onPramChange}
-            />
-            <Counter
-              key={`handbags-${effectiveMaxHandbags}`}
-              name="handbags"
-              label="No. of hand luggages"
-              description={`Maximum ${effectiveMaxHandbags}`}
-              icon={<LuggageIcon />}
-              initialValue={0}
-              min={0}
-              max={effectiveMaxHandbags}
-              onChange={(value) => {
-                form2.setFieldValue("handbags", value);
-              }}
-            />
           </div>
+
+          <div id="luggage-section" className="scroll-mt-24">
+            <h3 className="fw-semibold mb-1">Luggage <span className="text-red-500">*</span></h3>
+            <p className="mb-2 text-xs text-slate-500">Tell us what you&apos;re bringing so we send a vehicle with enough room. Choose 0 if none.</p>
+            {/* Registered so form2.validateFields() returns them; null = not answered */}
+            <Form.Item name="luggage" hidden noStyle />
+            <Form.Item name="handbags" hidden noStyle />
+            <Form.Item name="no_of_pram" hidden noStyle />
+            <Form.Item name="no_luggage" hidden noStyle />
+            <Form.Item name="no_of_childseat" hidden noStyle />
+            <Form.Item name="no_of_childcapsule" hidden noStyle />
+            <Form.Item name="no_of_wheelchair" hidden noStyle />
+            <Form.Item name="no_special" hidden noStyle />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2.5">
+              <LuggageCounter
+                label="Large suitcases"
+                description={`Maximum ${maxLuggage}`}
+                icon={<SuitCaseIcon />}
+                value={largeValue}
+                max={maxLuggage}
+                invalid={missing(largeValue)}
+                onChange={(v) => setLuggage("luggage", v)}
+              />
+              <LuggageCounter
+                label="Hand luggage"
+                description={`Maximum ${effectiveMaxHandbags}`}
+                icon={<LuggageIcon />}
+                value={handValue}
+                max={effectiveMaxHandbags}
+                invalid={missing(handValue)}
+                onChange={(v) => setLuggage("handbags", v)}
+              />
+              <LuggageCounter
+                label="Prams / strollers"
+                description={effectiveMaxPram > 0 ? `Maximum ${effectiveMaxPram} · each pram uses one large suitcase slot` : "Not available for this vehicle"}
+                icon={<PramIcon />}
+                value={pramValue}
+                max={effectiveMaxPram}
+                invalid={missing(pramValue)}
+                onChange={(v) => setLuggage("no_of_pram", v)}
+              />
+            </div>
+            <label
+              className={`mb-2 flex cursor-pointer items-center gap-2.5 rounded-xl border px-4 py-3 text-sm font-semibold text-[#0d1b2e] transition-colors ${
+                noLuggage ? "border-[#0d1b2e] bg-[#0d1b2e]/5" : showLuggageError ? "border-red-500 bg-red-50/60" : "border-slate-200 hover:border-slate-300"
+              }`}
+            >
+              <Checkbox checked={noLuggage} onChange={(e) => toggleNoLuggage(e.target.checked)} />
+              I have no luggage or prams
+            </label>
+            {showLuggageError && (
+              <p role="alert" className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
+                {LUGGAGE_REQUIRED_MESSAGE}
+              </p>
+            )}
+          </div>
+          <div className="mb-4" />
 
           <h3 className="fw-semibold mb-2 text-[#0d1b2e]">Special requirements</h3>
 
           {hasEquipmentOptions ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-4">
-              {showBabyseat && (
-                <Counter
-                  key={`childseat-${childSeatCount}`}
-                  name="no_of_childseat"
-                  label="No. of Child Seats"
-                  description={`Price per seat $${(Number(vehicleInfo?.child_seat_charges) || 0).toFixed(2)} \n1 to 3 years`}
-                  icon={<ChildSeatIcon />}
-                  initialValue={childSeatCount || 0}
-                  min={0}
-                  max={effectiveMaxBabyseat}
-                  onChange={onChildSeatChange}
-                />
-              )}
-
-              {showBabycapsule && (
-                <Counter
-                  key={`childcapsule-${childCapsuleCount}`}
-                  name="no_of_childcapsule"
-                  label="No. of Baby Capsules"
-                  description={`Price per capsule $${(Number(vehicleInfo?.child_capsule_charges) || 0).toFixed(2)} \n0 to 12 months`}
-                  icon={<BabyCapsule />}
-                  initialValue={childCapsuleCount || 0}
-                  min={0}
-                  max={effectiveMaxBabycapsule}
-                  onChange={onChildCapsuleChange}
-                />
-              )}
-
-              {showWheelchair && (
-                <Counter
-                  key={`wheelchair-${effectiveMaxWheelchairs}`}
-                  name="no_of_wheelchair"
-                  label="No. of wheel chairs"
-                  description={
-                    vehicleInfo?.is_wheelchair_vehicle
-                      ? `First chair included in fare; +$${Number(vehicleInfo?.wheel_chair_charges).toFixed(2)} per additional chair (4 chairs requires two vans)`
-                      : `Price per chair $${Number(vehicleInfo?.wheel_chair_charges).toFixed(2)}`
-                  }
-                  icon={<WheelChairIcon />}
-                  initialValue={1}
-                  min={0}
-                  max={effectiveMaxWheelchairs}
-                  onChange={(value) => {
-                    form2.setFieldValue("no_of_wheelchair", value);
-                  }}
-                />
+            <div id="special-section" className="scroll-mt-24 mb-4">
+              <p className="mb-2 text-xs text-slate-500">Tell us if you need any of these so the right vehicle comes. Choose 0 if none.</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2.5">
+                {showBabyseat && (
+                  <LuggageCounter
+                    label="Child seats"
+                    description={`Price per seat $${(Number(vehicleInfo?.child_seat_charges) || 0).toFixed(2)} 
+1 to 3 years`}
+                    icon={<ChildSeatIcon />}
+                    value={seatValue}
+                    max={effectiveMaxBabyseat}
+                    invalid={specialMissing(true, seatValue)}
+                    onChange={(v) => setSpecial("no_of_childseat", v)}
+                  />
+                )}
+                {showBabycapsule && (
+                  <LuggageCounter
+                    label="Baby capsules"
+                    description={`Price per capsule $${(Number(vehicleInfo?.child_capsule_charges) || 0).toFixed(2)} 
+0 to 12 months`}
+                    icon={<BabyCapsule />}
+                    value={capsuleValue}
+                    max={effectiveMaxBabycapsule}
+                    invalid={specialMissing(true, capsuleValue)}
+                    onChange={(v) => setSpecial("no_of_childcapsule", v)}
+                  />
+                )}
+                {showWheelchair && (
+                  <LuggageCounter
+                    label="Wheelchairs"
+                    description={
+                      vehicleInfo?.is_wheelchair_vehicle
+                        ? `First chair included in fare; +$${Number(vehicleInfo?.wheel_chair_charges).toFixed(2)} per additional chair (4 chairs requires two vans)`
+                        : `Price per chair $${Number(vehicleInfo?.wheel_chair_charges).toFixed(2)}`
+                    }
+                    icon={<WheelChairIcon />}
+                    value={chairValue}
+                    max={effectiveMaxWheelchairs}
+                    invalid={specialMissing(true, chairValue)}
+                    onChange={(v) => setSpecial("no_of_wheelchair", v)}
+                  />
+                )}
+              </div>
+              <label
+                className={`mb-2 flex cursor-pointer items-center gap-2.5 rounded-xl border px-4 py-3 text-sm font-semibold text-[#0d1b2e] transition-colors ${
+                  noSpecial ? "border-[#0d1b2e] bg-[#0d1b2e]/5" : showSpecialError ? "border-red-500 bg-red-50/60" : "border-slate-200 hover:border-slate-300"
+                }`}
+              >
+                <Checkbox checked={noSpecial} onChange={(e) => toggleNoSpecial(e.target.checked)} />
+                No child seats, baby capsules or wheelchairs needed
+              </label>
+              {showSpecialError && (
+                <p role="alert" className="mb-0 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
+                  {SPECIAL_REQUIRED_MESSAGE}
+                </p>
               )}
 
             </div>

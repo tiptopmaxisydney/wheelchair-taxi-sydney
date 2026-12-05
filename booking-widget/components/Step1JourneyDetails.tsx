@@ -6,7 +6,7 @@ import PinIcon from "@/booking-widget/components/icons/PinIcon";
 import RadioIcon from "@/booking-widget/components/icons/RadioIcon";
 import SwapIcon from "@/booking-widget/components/icons/SwapIcon";
 import { DatePicker, Form, Select, TimePicker, Input, Radio } from "antd";
-import { useState, useEffect, useCallback, useContext } from "react";
+import { useState, useEffect, useCallback, useContext, useRef } from "react";
 import { IVehicleTypeOptions } from "@/booking-widget/interfaces/createBooking";
 import { disabledPreviousDate, loadGoogleMapScript } from "@/booking-widget/utils/CommonFunctions";
 import PlusIconWithBorder from "@/booking-widget/components/icons/PlusIconWithBorder";
@@ -66,6 +66,22 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
   const [returnPickupLatLng, setReturnPickupLatLng] = useState<{ lat: number; lng: number } | null>(null);
   const [returnDropLatLng, setReturnDropLatLng] = useState<{ lat: number; lng: number } | null>(null);
 
+  // ── Addresses must be picked from the dropdown (typed text has no coordinates) ──
+  // picked[field] = the exact text the customer chose from the list for that field.
+  const picked = useRef<Record<string, string>>({});
+  const markPicked = (field: string, text?: string | null) => {
+    picked.current[field] = String(text ?? "").trim();
+    form.setFields([{ name: field, errors: [] }]);
+  };
+  // Runs on Next only (validateFields), not while typing.
+  const pickedRule = (field: string, what: string) => ({
+    validateTrigger: "onSubmit",
+    validator: (_: unknown, value: unknown) =>
+      !value || picked.current[field] === String(value).trim()
+        ? Promise.resolve()
+        : Promise.reject(new Error(`Please select the ${what} from the dropdown list`)),
+  });
+
   const handleAddReturnStop = useCallback(() => {
     setReturnStops([...returnStops, { name: "", lat: "", long: "" }]);
   }, [returnStops]);
@@ -116,6 +132,7 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
     if (!selected) return;
     setPickupLatLng({ lat: selected.lat, lng: selected.lng });
     form.setFieldValue("pickup_address", selected.address);
+    markPicked("pickup_address", selected.address);
     form.setFieldValue("time", null);
   };
 
@@ -191,6 +208,7 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
       const pickupAddress = String(pickup);
       setPickupLatLng({ lat: Number(pickup_lat), lng: Number(pickup_lng) });
       form.setFieldValue("pickup_address", pickupAddress);
+      markPicked("pickup_address", pickupAddress);
     }
 
     if (dropoff && dropoff_lat && dropoff_lng) {
@@ -198,6 +216,7 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
       setDropLatLng({ lat: Number(dropoff_lat), lng: Number(dropoff_lng) });
       setDropAddress(dropoffAddress);
       form.setFieldValue("drop_address", dropoffAddress);
+      markPicked("drop_address", dropoffAddress);
     }
 
     // dayjs() has no format-string parser here (customParseFormat plugin isn't
@@ -228,12 +247,14 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
     if (field === "pickup") {
       setPickupLatLng({ lat: Number(lat), lng: Number(lng) });
       form.setFieldValue("pickup_address", address);
+      markPicked("pickup_address", address);
       form.setFieldValue("time", null);
     }
 
     if (field === "destination") {
       setDropLatLng({ lat: Number(lat), lng: Number(lng) });
       form.setFieldValue("drop_address", address);
+      markPicked("drop_address", address);
       setDropAddress(address);
     }
 
@@ -242,18 +263,21 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
       updatedStops[index] = { name: address, lat, long: lng };
       setStops(updatedStops);
       setUpdatedStops(updatedStops);
+      form.setFields([{ name: "stops_check", errors: [] }]);
     }
 
     if (field === "return_pickup") {
       setReturnPickupLatLng({ lat: Number(lat), lng: Number(lng) });
       setReturnPickupAddress(address);
       form.setFieldValue("return_pickup_address", address);
+      markPicked("return_pickup_address", address);
     }
 
     if (field === "return_destination") {
       setReturnDropLatLng({ lat: Number(lat), lng: Number(lng) });
       setReturnDropAddress(address);
       form.setFieldValue("return_drop_address", address);
+      markPicked("return_drop_address", address);
     }
 
     if (field === "return_stop" && index !== undefined) {
@@ -261,6 +285,7 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
       updated[index] = { name: address, lat, long: lng };
       setReturnStops(updated);
       setUpdatedReturnStops(updated);
+      form.setFields([{ name: "stops_check", errors: [] }]);
     }
   };
 
@@ -454,6 +479,9 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
         return_pickup_address: dropAddress,
         return_drop_address: form.getFieldValue("pickup_address"),
       });
+      // Copied from picked addresses, so they count as picked too.
+      picked.current.return_pickup_address = picked.current.drop_address;
+      picked.current.return_drop_address = picked.current.pickup_address;
       setIsReturnAutoFilled(true);
     }
   }, [isReturnTrip]);
@@ -466,6 +494,10 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
       pickup_address: currentDropAddress,
       drop_address: currentPickupAddress,
     });
+
+    const pickedPickup = picked.current.pickup_address;
+    picked.current.pickup_address = picked.current.drop_address;
+    picked.current.drop_address = pickedPickup;
 
     const newPickupLatLng = dropLatLng;
     const newDropLatLng = pickupLatLng;
@@ -523,7 +555,7 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
           <div className="mb-3">
             <label className="block text-xs font-medium text-slate-500 mb-1">Select Airport</label>
             <div className="flex items-center gap-2 border border-slate-200 rounded-xl px-3 h-[44px] transition-colors focus-within:border-[#0d1b2e] focus-within:ring-2 focus-within:ring-[#0d1b2e]/10">
-              <span className="flex-shrink-0 flex items-center">
+              <span className="flex-shrink-0 flex items-center justify-center w-5 h-5">
                 <PinIcon />
               </span>
               <Form.Item
@@ -553,7 +585,7 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
           <div>
             <label className="block text-xs font-medium text-slate-500 mb-1">Pickup Location</label>
             <div className="flex items-center gap-2 border border-slate-200 rounded-xl px-3 h-[44px] transition-colors focus-within:border-[#0d1b2e] focus-within:ring-2 focus-within:ring-[#0d1b2e]/10">
-              <span className="flex-shrink-0 flex items-center">
+              <span className="flex-shrink-0 flex items-center justify-center w-5 h-5">
                 <RadioIcon />
               </span>
               <Form.Item
@@ -562,6 +594,7 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
                 noStyle
                 rules={[
                   { required: true, message: "Please enter pickup location" },
+                  pickedRule("pickup_address", "pickup location"),
                 ]}
               >
                 <AddressAutocomplete
@@ -579,7 +612,7 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
           <div>
             <label className="block text-xs font-medium text-slate-500 mb-1">Drop-off Location</label>
             <div className="flex items-center gap-2 border border-slate-200 rounded-xl px-3 h-[44px] transition-colors focus-within:border-[#0d1b2e] focus-within:ring-2 focus-within:ring-[#0d1b2e]/10">
-              <span className="flex-shrink-0 flex items-center">
+              <span className="flex-shrink-0 flex items-center justify-center w-5 h-5">
                 {stops.length === 0 ? <PinIcon /> : <DestinationSquareIcon />}
               </span>
 
@@ -587,7 +620,7 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
                 name="drop_address"
                 className="w-100 mb-0 flex-1"
                 noStyle
-                rules={[{ required: true, message: "Please enter destination" }]}
+                rules={[{ required: true, message: "Please enter destination" }, pickedRule("drop_address", "drop-off location")]}
               >
                 <AddressAutocomplete
                   bordered={false}
@@ -606,7 +639,7 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
             type="button"
             aria-label="Swap pickup and drop-off"
             onClick={handleSwapLocations}
-            className="hidden md:flex absolute left-1/2 top-[60%] -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white border border-slate-200 shadow items-center justify-center z-10 hover:bg-slate-50"
+            className="hidden md:flex absolute left-1/2 top-[44px] -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white border border-slate-200 shadow items-center justify-center z-10 hover:bg-slate-50"
           >
             <SwapIcon />
           </button>
@@ -615,7 +648,7 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
         {stops.map((stop, index) => (
           <div key={index} className="flex items-center gap-2 mt-3">
             <div className="flex items-center gap-2 border border-slate-200 rounded-xl px-3 h-[44px] flex-1 transition-colors focus-within:border-[#0d1b2e] focus-within:ring-2 focus-within:ring-[#0d1b2e]/10">
-              <span className="flex-shrink-0 flex items-center">
+              <span className="flex-shrink-0 flex items-center justify-center w-5 h-5">
                 <RadioIcon />
               </span>
               <Form.Item
@@ -631,8 +664,8 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
                   value={stop.name}
                   placeholder="Enter stop location"
                   onChange={(text) => {
-                    const updatedStops = [...stops];
-                    updatedStops[index].name = text;
+                    // Typed text has no coordinates until a dropdown option is picked.
+                    const updatedStops = stops.map((s, i) => (i === index ? { name: text, lat: "", long: "" } : s));
                     setStops(updatedStops);
                   }}
                   onResolve={(result) => handleAddressResolve("stop", result, index)}
@@ -647,6 +680,24 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
             </span>
           </div>
         ))}
+
+        {/* Every stop (and return stop) must be picked from the dropdown — checked on Next. */}
+        <Form.Item
+          name="stops_check"
+          noStyle
+          rules={[{
+            validateTrigger: "onSubmit",
+            validator: () => {
+              const all = [...stops, ...(isReturnTrip ? returnStops : [])];
+              return all.every((st) => st.name?.trim() && st.lat && st.long)
+                ? Promise.resolve()
+                : Promise.reject(new Error("Please select each stop from the dropdown list, or remove empty stops"));
+            },
+          }]}
+        >
+          <Input type="hidden" />
+        </Form.Item>
+        <FormFieldError form={form} name="stops_check" />
 
         <button
           type="button"
@@ -667,7 +718,7 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
           <div>
             <label className="block text-xs font-medium text-slate-500 mb-1">Date</label>
             <div className="flex items-center gap-2 border border-slate-200 rounded-xl px-3 h-[44px] transition-colors focus-within:border-[#0d1b2e] focus-within:ring-2 focus-within:ring-[#0d1b2e]/10">
-              <span className="flex-shrink-0 flex items-center">
+              <span className="flex-shrink-0 flex items-center justify-center w-5 h-5">
                 <CalenderIcon />
               </span>
 
@@ -708,7 +759,7 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
           <div>
             <label className="block text-xs font-medium text-slate-500 mb-1">Time</label>
             <div className="flex items-center gap-2 border border-slate-200 rounded-xl px-3 h-[44px] transition-colors focus-within:border-[#0d1b2e] focus-within:ring-2 focus-within:ring-[#0d1b2e]/10">
-              <span className="flex-shrink-0 flex items-center">
+              <span className="flex-shrink-0 flex items-center justify-center w-5 h-5">
                 <ClockIcon />
               </span>
               <Form.Item
@@ -743,14 +794,14 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
             <div>
               <label className="block text-xs font-medium text-slate-500 mb-1">Pickup Location</label>
               <div className="flex items-center gap-2 border border-slate-200 rounded-xl px-3 h-[44px] bg-white transition-colors focus-within:border-[#0d1b2e] focus-within:ring-2 focus-within:ring-[#0d1b2e]/10">
-                <span className="flex-shrink-0 flex items-center">
+                <span className="flex-shrink-0 flex items-center justify-center w-5 h-5">
                   <RadioIcon />
                 </span>
                 <Form.Item
                   name="return_pickup_address"
                   className="w-100 mb-0 flex-1"
                   noStyle
-                  rules={[{ required: true, message: "Please enter return pickup location" }]}
+                  rules={[{ required: true, message: "Please enter return pickup location" }, pickedRule("return_pickup_address", "return pickup location")]}
                 >
                   <AddressAutocomplete
                     bordered={false}
@@ -768,7 +819,7 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
             <div>
               <label className="block text-xs font-medium text-slate-500 mb-1">Drop-off Location</label>
               <div className="flex items-center gap-2 border border-slate-200 rounded-xl px-3 h-[44px] bg-white transition-colors focus-within:border-[#0d1b2e] focus-within:ring-2 focus-within:ring-[#0d1b2e]/10">
-                <span className="flex-shrink-0 flex items-center">
+                <span className="flex-shrink-0 flex items-center justify-center w-5 h-5">
                   {returnStops.length === 0 ? <PinIcon /> : <DestinationSquareIcon />}
                 </span>
 
@@ -776,7 +827,7 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
                   name="return_drop_address"
                   className="w-100 mb-0 flex-1"
                   noStyle
-                  rules={[{ required: true, message: "Please enter return destination" }]}
+                  rules={[{ required: true, message: "Please enter return destination" }, pickedRule("return_drop_address", "return drop-off location")]}
                 >
                   <AddressAutocomplete
                     bordered={false}
@@ -795,7 +846,7 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
           {returnStops.map((stop, index) => (
             <div key={index} className="flex items-center gap-2 mt-3">
               <div className="flex items-center gap-2 border border-slate-200 rounded-xl px-3 h-[44px] bg-white flex-1 transition-colors focus-within:border-[#0d1b2e] focus-within:ring-2 focus-within:ring-[#0d1b2e]/10">
-                <span className="flex-shrink-0 flex items-center">
+                <span className="flex-shrink-0 flex items-center justify-center w-5 h-5">
                   <RadioIcon />
                 </span>
                 <Form.Item
@@ -809,8 +860,7 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
                     value={stop.name}
                     placeholder="Enter stop location"
                     onChange={(text) => {
-                      const updated = [...returnStops];
-                      updated[index].name = text;
+                      const updated = returnStops.map((s, i) => (i === index ? { name: text, lat: "", long: "" } : s));
                       setReturnStops(updated);
                     }}
                     onResolve={(result) => handleAddressResolve("return_stop", result, index)}
@@ -837,7 +887,7 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
             <div>
               <div className="flex items-center gap-2 border border-slate-200 rounded-xl px-3 h-[44px] bg-white transition-colors focus-within:border-[#0d1b2e] focus-within:ring-2 focus-within:ring-[#0d1b2e]/10">
-                <span className="flex-shrink-0 flex items-center">
+                <span className="flex-shrink-0 flex items-center justify-center w-5 h-5">
                   <CalenderIcon />
                 </span>
 
@@ -870,7 +920,7 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
 
             <div>
               <div className="flex items-center gap-2 border border-slate-200 rounded-xl px-3 h-[44px] bg-white transition-colors focus-within:border-[#0d1b2e] focus-within:ring-2 focus-within:ring-[#0d1b2e]/10">
-                <span className="flex-shrink-0 flex items-center">
+                <span className="flex-shrink-0 flex items-center justify-center w-5 h-5">
                   <ClockIcon />
                 </span>
                 <Form.Item

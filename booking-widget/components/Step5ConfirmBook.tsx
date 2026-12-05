@@ -1,5 +1,6 @@
 "use client";
 
+import { luggageSummary } from "@/booking-widget/utils/luggage";
 import { IVehicleDetails } from "@/booking-widget/interfaces/createBooking";
 import { computeFare } from "@/booking-widget/utils/fare";
 import { Checkbox, Divider, Form, FormInstance } from "antd";
@@ -18,6 +19,8 @@ interface Step5ConfirmBookProps {
   airlineOptions: { label: string; options: { value: string; label: string }[] }[];
   isAgreed: boolean;
   setIsAgreed: (agreed: boolean) => void;
+  // Book Now was pressed without the consent ticked.
+  consentError?: boolean;
   onOpenTerms: () => void;
   onOpenRefund: () => void;
 }
@@ -51,6 +54,7 @@ const Step5ConfirmBook: React.FC<Step5ConfirmBookProps> = ({
   airlineOptions,
   isAgreed,
   setIsAgreed,
+  consentError,
   onOpenTerms,
   onOpenRefund,
 }) => {
@@ -123,10 +127,9 @@ const Step5ConfirmBook: React.FC<Step5ConfirmBookProps> = ({
           <SummaryDivider />
           <SummaryRow label="Vehicle" value={vehicleInfo?.vehicle_name} />
           <SummaryRow label="Passengers" value={passenger?.passenger} />
-          <SummaryRow label="Large suitcases" value={passenger?.luggage} />
-          <SummaryRow label="Hand luggage" value={passenger?.handbags} />
+          <SummaryRow label="Luggage" value={luggageSummary(passenger) ?? undefined} />
           {childSeatCount > 0 && <SummaryRow label="Child seats" value={childSeatCount} />}
-          {childCapsuleCount > 0 && <SummaryRow label="Baby capsules" value={childCapsuleCount} />}
+            {childCapsuleCount > 0 && <SummaryRow label="Baby capsules" value={childCapsuleCount} />}
           {wheelchairCount > 0 && <SummaryRow label="Wheelchairs" value={wheelchairCount} />}
           {pramCount > 0 && <SummaryRow label="Prams/Strollers" value={pramCount} />}
 
@@ -228,7 +231,13 @@ const Step5ConfirmBook: React.FC<Step5ConfirmBookProps> = ({
         </div>
       </div>
       </div>
-      <Form.Item className="mb-0 mt-4">
+      <div
+        id="booking-consent"
+        className={`mt-4 scroll-mt-24 rounded-xl border px-3 py-2.5 transition-colors ${
+          consentError ? "border-red-500 bg-red-50/70 ring-2 ring-red-500/15" : "border-transparent"
+        }`}
+      >
+      <Form.Item className="mb-0">
         <Checkbox
           checked={isAgreed}
           onChange={(e) => setIsAgreed(e.target.checked)}
@@ -247,6 +256,12 @@ const Step5ConfirmBook: React.FC<Step5ConfirmBookProps> = ({
           </span>, I understand the cancellation and no show policy, and I authorise Tiptop ride to charge my card for this booking.
         </Checkbox>
       </Form.Item>
+      {consentError && (
+        <p role="alert" className="mb-0 mt-2 text-sm font-medium text-red-600">
+          Please tick this box to agree before booking.
+        </p>
+      )}
+      </div>
     </div>
   );
 };

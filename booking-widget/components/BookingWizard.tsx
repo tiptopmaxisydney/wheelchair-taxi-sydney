@@ -1,17 +1,18 @@
 "use client";
 
 import { useCallback, useContext, useEffect, useMemo, useState, useRef } from "react";
-import { Form, FormInstance } from "antd";
+import { Form, FormInstance, message } from "antd";
 import { IVehicleDetails, IVehicleTypeOptions } from "@/booking-widget/interfaces/createBooking";
 import { GlobalContext } from "@/booking-widget/context/Provider";
 import henceforthApi from "@/booking-widget/utils/api";
 import StepIndicator from "./StepIndicator";
 import Step1JourneyDetails from "./Step1JourneyDetails";
-import Step2PassengerVehicle from "./Step2PassengerVehicle";
+import Step2PassengerVehicle, { specialOptionsShown } from "./Step2PassengerVehicle";
 import Step4YourDetails from "./Step4YourDetails";
 import Step5ConfirmBook from "./Step5ConfirmBook";
 import PolicyDrawers from "./PolicyDrawers";
 import BookingSummaryPanel from "./BookingSummaryPanel";
+import { isLuggageAnswered, isSpecialAnswered, LUGGAGE_REQUIRED_MESSAGE, SPECIAL_REQUIRED_MESSAGE } from "@/booking-widget/utils/luggage";
 import { Stop } from "./Step1JourneyDetails";
 
 interface BookingWizardProps {
@@ -108,6 +109,11 @@ const BookingWizard: React.FC<BookingWizardProps> = ({
   const [isAgreed, setIsAgreed] = useState(false);
   const [isTermsOpen, setIsTermsOpen] = useState(false);
   const [isRefundOpen, setIsRefundOpen] = useState(false);
+  // Next Step pressed on step 2 with luggage not answered (highlights the counters in red).
+  const [luggageError, setLuggageError] = useState(false);
+  const [specialError, setSpecialError] = useState(false);
+  // Book Now pressed without ticking the terms consent: highlight it instead of disabling the button.
+  const [consentError, setConsentError] = useState(false);
 
   const watch2 = Form.useWatch([], form2);
   const childSeatCount = watch2?.no_of_childseat || 0;
@@ -176,6 +182,8 @@ const BookingWizard: React.FC<BookingWizardProps> = ({
 
   const handleSelectVehicle = (vehicle: IVehicleDetails) => {
     form.setFieldValue("vehicle_id", vehicle?.vehicle_id?._id);
+    // Take the customer straight to the next thing to fill in (the vehicle list is above it).
+    setTimeout(() => document.getElementById("passengers-section")?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
   };
 
   const handleNext = async () => {
@@ -184,6 +192,7 @@ const BookingWizard: React.FC<BookingWizardProps> = ({
         const fields = [
           "pickup_address",
           "drop_address",
+          "stops_check",
           "date",
           "time",
           ...(isAirportTransfer ? ["transfer_point"] : []),
@@ -194,7 +203,24 @@ const BookingWizard: React.FC<BookingWizardProps> = ({
         ];
         await form.validateFields(fields);
       } else if (currentStep === 2) {
+        if (!vehicleInfo) {
+          message.error("Please choose a vehicle first.");
+          document.getElementById("vehicles-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+          return;
+        }
         await form.validateFields(["vehicle_id"]);
+        // Luggage, and the child seats / capsules / wheelchairs this vehicle offers, must be
+        // answered (0 counts, or the "none" tick box). Both sections are flagged at once.
+        const step2Values = form2.getFieldsValue(true);
+        const luggageOk = isLuggageAnswered(step2Values);
+        const specialOk = isSpecialAnswered(step2Values, specialOptionsShown(vehicleInfo));
+        setLuggageError(!luggageOk);
+        setSpecialError(!specialOk);
+        if (!luggageOk || !specialOk) {
+          message.error(!luggageOk ? LUGGAGE_REQUIRED_MESSAGE : SPECIAL_REQUIRED_MESSAGE);
+          document.getElementById(!luggageOk ? "luggage-section" : "special-section")?.scrollIntoView({ behavior: "smooth", block: "center" });
+          return;
+        }
       } else if (currentStep === 3) {
         await form2.validateFields(["name", "phone", "email", "country_code"]);
       }
@@ -209,11 +235,25 @@ const BookingWizard: React.FC<BookingWizardProps> = ({
   };
 
   const handleBookNow = () => {
+    if (!isAgreed) {
+      setConsentError(true);
+      message.error("Please tick the box to agree to the Terms & Conditions and Refund Policy before booking.");
+      document.getElementById("booking-consent")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     form2
       .validateFields()
       .then((values) => {
+        const { no_luggage, no_special, ...details } = values as any;
         onSetDetailsData({
-          ...values,
+          ...details,
+          // Options this vehicle doesn't offer (never asked) go as 0; asked ones were answered on step 2.
+          no_of_childseat: no_special ? 0 : details.no_of_childseat ?? 0,
+          no_of_childcapsule: no_special ? 0 : details.no_of_childcapsule ?? 0,
+          no_of_wheelchair: no_special ? 0 : details.no_of_wheelchair ?? 0,
+          // Answered on step 2 (counters or "I have no luggage or prams") — never a default 0.
+          ...(no_luggage ? { luggage: 0, handbags: 0, no_of_pram: 0 } : {}),
+          luggage_confirmed: true,
           filter: selectedFilters,
         });
       })
@@ -223,13 +263,25 @@ const BookingWizard: React.FC<BookingWizardProps> = ({
       });
   };
 
-  const isBookDisabled = !isAgreed;
   const showSummary = currentStep === 2 || currentStep === 3;
 
   // Every step change (Next, Back, or "Edit" in the summary panel) brings the top of the
   // form back into view — otherwise the guest is left at the bottom of the previous step.
   // Skipped on first render so the page doesn't jump to the form on load.
   const wizardRef = useRef<HTMLDivElement>(null);
+
+  // While the form is on screen, hide the site's own bottom Call/WhatsApp/Book bar (phones) so it
+  // doesn't cover the form's sticky Back / Next bar.
+  useEffect(() => {
+    const el = wizardRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([entry]) => document.body.classList.toggle("tt-booking-in-view", entry.isIntersecting), { threshold: 0.05 });
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      document.body.classList.remove("tt-booking-in-view");
+    };
+  }, []);
   const previousStepRef = useRef(currentStep);
   useEffect(() => {
     if (previousStepRef.current === currentStep) return;
@@ -247,7 +299,7 @@ const BookingWizard: React.FC<BookingWizardProps> = ({
       style={{ scrollMarginTop: 96 }}
       className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 md:p-6"
     >
-      <StepIndicator currentStep={currentStep} />
+      <StepIndicator currentStep={currentStep} onStepClick={(step) => step < currentStep && setCurrentStep(step)} />
 
       {/* Steps 2–3: the step on the left, "Your transfer" (earlier choices) on the right.
           Step 4 (Confirm) already shows the full summary, so it keeps the full width. */}
@@ -285,6 +337,9 @@ const BookingWizard: React.FC<BookingWizardProps> = ({
             onPramChange={handlePramChange}
             airlineOptions={airlineOptions}
             airlineOptionsLoading={airlineOptionsLoading}
+            isReturnTrip={isReturnTrip}
+            luggageError={luggageError}
+            specialError={specialError}
           />
         </div>
 
@@ -307,7 +362,11 @@ const BookingWizard: React.FC<BookingWizardProps> = ({
           pramCount={pramCount}
           airlineOptions={airlineOptions}
           isAgreed={isAgreed}
-          setIsAgreed={setIsAgreed}
+          setIsAgreed={(agreed: boolean) => {
+            setIsAgreed(agreed);
+            if (agreed) setConsentError(false);
+          }}
+          consentError={consentError && !isAgreed}
           onOpenTerms={() => setIsTermsOpen(true)}
           onOpenRefund={() => setIsRefundOpen(true)}
         />
@@ -336,12 +395,14 @@ const BookingWizard: React.FC<BookingWizardProps> = ({
       )}
       </div>
 
-      <div className="flex items-center justify-between mt-4 pt-3 border-t border-slate-100">
+      {/* The Back / Next bar sticks to the bottom of the screen while the form is in view (all sizes),
+          spanning the card edge to edge (card padding: p-4, md:p-6). */}
+      <div className="tt-wizard-nav sticky bottom-0 z-30 flex items-center justify-between gap-3 mt-4 pt-3 -mx-4 px-4 md:-mx-6 md:px-6 pb-[calc(12px+env(safe-area-inset-bottom))] bg-white rounded-b-2xl border-t border-slate-100 shadow-[0_-6px_16px_rgba(13,27,46,0.08)]">
         <button
           type="button"
           onClick={handleBack}
           disabled={currentStep === 1}
-          className="rounded-full px-5 py-2 text-sm font-semibold border transition-colors border-[#0d1b2e] text-[#0d1b2e] hover:bg-[#0d1b2e]/5 disabled:border-slate-200 disabled:text-slate-300 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+          className="max-md:py-3 max-md:px-6 rounded-full px-5 py-2 text-sm font-semibold border transition-colors border-[#0d1b2e] text-[#0d1b2e] hover:bg-[#0d1b2e]/5 disabled:border-slate-200 disabled:text-slate-300 disabled:cursor-not-allowed disabled:hover:bg-transparent"
         >
           Back
         </button>
@@ -349,8 +410,7 @@ const BookingWizard: React.FC<BookingWizardProps> = ({
           <button
             type="button"
             onClick={handleNext}
-            disabled={currentStep === 2 && !vehicleInfo}
-            className="rounded-full px-6 py-2 text-sm font-semibold bg-[#1d69b4] text-white transition-colors hover:bg-[#ff3802] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-[#1d69b4]"
+            className="max-md:flex-1 max-md:py-3 max-md:text-base rounded-full px-6 py-2 text-sm font-semibold bg-[#1d69b4] text-white transition-colors hover:bg-[#ff3802] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-[#1d69b4]"
           >
             Next Step
           </button>
@@ -358,8 +418,8 @@ const BookingWizard: React.FC<BookingWizardProps> = ({
           <button
             type="button"
             onClick={handleBookNow}
-            disabled={isBookDisabled || loadingSubmit}
-            className="rounded-full px-6 py-2 text-sm font-semibold bg-[#1d69b4] text-white transition-colors hover:bg-[#ff3802] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-[#1d69b4]"
+            disabled={loadingSubmit}
+            className="max-md:flex-1 max-md:py-3 max-md:text-base rounded-full px-6 py-2 text-sm font-semibold bg-[#1d69b4] text-white transition-colors hover:bg-[#ff3802] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-[#1d69b4]"
           >
             {loadingSubmit ? "Booking..." : "Book Now"}
           </button>

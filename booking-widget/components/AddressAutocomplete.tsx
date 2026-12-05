@@ -269,6 +269,8 @@ const AddressAutocomplete: React.FC<AddressAutocompleteProps & { biasField?: "pi
       value={value}
       options={options}
       style={{ width: "100%" }}
+      // Vertically centre the typed text in the field (it sat at the top, above the row's icon).
+      className="[&_.ant-select-selection-search]:!flex [&_.ant-select-selection-search]:!items-center"
       disabled={disabled}
       onSearch={(text) => {
         onChange?.(text);

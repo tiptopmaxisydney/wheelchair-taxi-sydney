@@ -1706,3 +1706,9 @@ img {
 .wt-blog-booking {
   padding-bottom: 0;
 }
+
+/* Booking form on screen: its own sticky Back / Next bar takes the bottom of the screen, so the
+   site bottom bar steps aside (toggled by BookingWizard). */
+body.tt-booking-in-view .wt-sticky-cta {
+  display: none !important;
+}
