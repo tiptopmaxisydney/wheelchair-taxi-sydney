@@ -1,4 +1,8 @@
 import type { Metadata, Viewport } from "next";
+import { appQrSvg, getAppPromo } from "@/lib/appPromo";
+import { AppPromoProvider } from "@/components/app-promo/AppPromoProvider";
+import AppPromoMobileBar from "@/components/app-promo/AppPromoMobileBar";
+import "@/components/app-promo/app-promo.css";
 import localFont from "next/font/local";
 import Script from "next/script";
 import { AntdRegistry } from "@ant-design/nextjs-registry";
@@ -124,7 +128,9 @@ const websiteSchema = {
   inLanguage: "en-AU",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // App promotion settings from Nexus (cached 5 min) + the desktop QR code, shared by every placement.
+  const [appPromo, appQr] = await Promise.all([getAppPromo(), appQrSvg()]);
   return (
     <html lang="en-AU" className={`${lato.variable} ${inter.variable}`}>
       <head>
@@ -139,11 +145,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body id="top">
         <AntdRegistry>
-          <AttributionTracker />
-          <Header />
-          <main>{children}</main>
-          <Footer />
-          <StickyCta />
+          <AppPromoProvider cfg={appPromo} qrSvg={appQr}>
+            <AttributionTracker />
+            <Header />
+            <main>{children}</main>
+            <Footer />
+            <StickyCta />
+            <AppPromoMobileBar />
+          </AppPromoProvider>
         </AntdRegistry>
 
         {(siteConfig.googleAdsId || GA_MEASUREMENT_ID) && (

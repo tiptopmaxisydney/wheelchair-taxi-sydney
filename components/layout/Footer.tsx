@@ -1,4 +1,5 @@
 import Image from "next/image";
+import FooterApps from "@/components/app-promo/FooterApps";
 import Link from "next/link";
 import { FaFacebookF, FaYoutube, FaMapMarkerAlt, FaRegEnvelope, FaPhoneAlt, FaWhatsapp } from "react-icons/fa";
 import { siteConfig } from "@/lib/siteConfig";
@@ -80,6 +81,9 @@ export default function Footer() {
             </ul>
           </div>
         </div>
+
+        {/* App promotion offer + QR while the campaign is on (Nexus › App Promotion) */}
+        <FooterApps plain={false} />
 
         <div className="wt-footer-disclaimer">
           <p>

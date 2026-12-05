@@ -1,5 +1,6 @@
 "use client";
 
+import AppPromoConfirmation from "@/components/app-promo/AppPromoConfirmation";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { loadStripe } from "@stripe/stripe-js/pure";
@@ -227,6 +228,8 @@ export default function ThankYouContent() {
               Call Us Now
             </a>
           </div>
+
+          {paymentStatus !== "failed" && <AppPromoConfirmation />}
         </div>
       </div>
     </section>

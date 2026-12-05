@@ -1,0 +1,446 @@
+/* App promotion (Nexus › Marketing Centre › App Promotion). The same file is used on every website;
+   only this colour block changes per brand. */
+:root {
+  --ap-dark: #0d1b2e; /* section / bar background, dark text */
+  --ap-dark2: #14508c; /* second gradient colour */
+  --ap-primary: #1d69b4; /* buttons */
+  --ap-primary-dark: #14508c;
+  --ap-accent: #ff3802; /* badges, highlights */
+  --ap-highlight: #ffb59e; /* accent-coloured TEXT on the dark background (must stay readable) */
+  --ap-accent-ink: #ffffff; /* text on the accent colour */
+  --ap-glow: rgba(255, 56, 2, 0.16);
+  --ap-soft: #eaf2fb; /* booking-form note background */
+  --ap-soft-border: #c5daf1;
+  --ap-bar-bottom: 66px; /* phone bar sits above the site's bottom Call / Book bar */
+}
+
+.tt-app-badge {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--ap-accent);
+  color: var(--ap-accent-ink);
+  font-weight: 800;
+  font-size: 0.85rem;
+  letter-spacing: 0.02em;
+}
+
+.tt-app-stores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.tt-app-stores a {
+  display: inline-flex;
+  border-radius: 10px;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.tt-app-stores a:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16);
+}
+.tt-app-stores img {
+  height: 48px;
+  width: auto;
+  display: block;
+}
+.tt-app-stores-sm img {
+  height: 38px;
+}
+
+.tt-app-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.tt-app-qr-code {
+  width: 128px;
+  height: 128px;
+  padding: 10px;
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+}
+.tt-app-qr-code svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.tt-app-qr span {
+  font-size: 0.8rem;
+  max-width: 170px;
+  line-height: 1.35;
+  opacity: 0.85;
+}
+/* QR codes are for desktop visitors; on phones the store buttons do the job. */
+@media (max-width: 900px) {
+  .tt-app-qr {
+    display: none;
+  }
+}
+
+.tt-app-terms {
+  margin: 12px 0 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  opacity: 0.75;
+}
+
+/* ── Homepage strip under the hero ── */
+.tt-app-banner {
+  background: linear-gradient(90deg, var(--ap-dark) 0%, var(--ap-primary-dark) 60%, var(--ap-primary) 100%);
+  color: #fff;
+  padding: 14px 0;
+}
+.tt-app-banner-inner {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.tt-app-banner-copy {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 220px;
+  line-height: 1.3;
+}
+.tt-app-banner-copy strong {
+  font-size: 1.1rem;
+}
+.tt-app-banner-copy span {
+  font-size: 0.9rem;
+  opacity: 0.85;
+}
+.tt-app-banner-more {
+  color: var(--ap-highlight) !important;
+  font-weight: 600;
+  font-size: 0.9rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.tt-app-banner-more:hover {
+  text-decoration: underline;
+}
+@media (max-width: 640px) {
+  .tt-app-banner-inner {
+    gap: 10px 12px;
+  }
+  .tt-app-banner-more {
+    display: none;
+  }
+}
+
+/* ── Homepage app section ── */
+.tt-app-section {
+  padding: 72px 0;
+  background: radial-gradient(circle at 85% 20%, var(--ap-glow), transparent 45%), linear-gradient(135deg, var(--ap-dark) 0%, var(--ap-dark2) 100%);
+  color: #fff;
+  scroll-margin-top: 90px;
+}
+.tt-app-section-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 48px;
+  align-items: center;
+}
+.tt-app-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.tt-app-section h2 {
+  color: #fff;
+  font-size: clamp(1.9rem, 3.4vw, 2.75rem);
+  line-height: 1.15;
+  margin: 16px 0 8px;
+}
+.tt-app-section .tt-app-lead {
+  color: var(--ap-highlight);
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin: 0 0 10px;
+}
+.tt-app-section p {
+  color: rgba(255, 255, 255, 0.88);
+}
+.tt-app-services {
+  list-style: none;
+  padding: 0;
+  margin: 18px 0 22px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 18px;
+}
+.tt-app-services li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+.tt-app-services svg {
+  flex-shrink: 0;
+  color: var(--ap-accent);
+}
+.tt-app-cta-label {
+  font-weight: 700;
+  color: #fff !important;
+  margin: 0 0 12px;
+}
+.tt-app-section-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+}
+.tt-app-fare-card {
+  width: 100%;
+  max-width: 380px;
+  background: #fff;
+  color: var(--ap-dark);
+  border-radius: 20px;
+  padding: 22px 22px 18px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.3);
+}
+.tt-app-fare-badge {
+  display: inline-block;
+  background: var(--ap-accent);
+  color: var(--ap-accent-ink);
+  font-weight: 800;
+  border-radius: 999px;
+  padding: 6px 14px;
+  margin-bottom: 12px;
+}
+.tt-app-fare-card table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+.tt-app-fare-card caption {
+  text-align: left;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #64748b;
+  padding-bottom: 6px;
+}
+.tt-app-fare-card th,
+.tt-app-fare-card td {
+  padding: 9px 0;
+  border-bottom: 1px solid #e2e8f0;
+  font-weight: 500;
+}
+.tt-app-fare-card th {
+  text-align: left;
+}
+.tt-app-fare-card td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.tt-app-fare-discount td {
+  color: #15803d;
+  font-weight: 700;
+}
+.tt-app-fare-total th,
+.tt-app-fare-total td {
+  font-weight: 800;
+  font-size: 1.1rem;
+  border-bottom: 0;
+}
+.tt-app-fare-save {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #ecfdf3;
+  color: #15803d !important;
+  text-align: center;
+}
+.tt-app-section .tt-app-qr span {
+  color: #fff;
+}
+@media (max-width: 900px) {
+  .tt-app-section {
+    padding: 52px 0;
+  }
+  .tt-app-section-grid {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+}
+@media (max-width: 520px) {
+  .tt-app-services {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── Footer ── */
+.tt-footer-apps .tt-app-stores {
+  justify-content: center;
+}
+.tt-footer-apps-offer {
+  max-width: 860px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  text-align: left;
+}
+.tt-footer-apps-offer p {
+  color: rgba(255, 255, 255, 0.8);
+  margin: 0 0 14px;
+  max-width: 520px;
+}
+.tt-footer-apps-offer .tt-footer-apps-title {
+  font-size: 1.25rem;
+  margin-bottom: 6px;
+}
+.tt-footer-apps-offer .tt-app-stores {
+  justify-content: flex-start;
+}
+.tt-footer-apps-offer .tt-app-qr span {
+  color: rgba(255, 255, 255, 0.8);
+}
+@media (max-width: 900px) {
+  .tt-footer-apps-offer {
+    text-align: center;
+  }
+  .tt-footer-apps-offer .tt-app-stores {
+    justify-content: center;
+  }
+}
+
+/* ── Thank-you page ── */
+.tt-app-confirm {
+  margin: 28px auto 0;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  background: #fff;
+  color: var(--ap-dark);
+  border-radius: 18px;
+  padding: 20px 22px;
+  text-align: left;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+}
+.tt-app-confirm h2 {
+  font-size: 1.3rem;
+  margin: 10px 0 6px;
+  color: var(--ap-dark);
+}
+.tt-app-confirm p {
+  color: #334155;
+  margin: 0 0 12px;
+  font-size: 0.95rem;
+}
+.tt-app-confirm .tt-app-terms {
+  color: #64748b;
+}
+.tt-app-confirm .tt-app-qr span {
+  color: #334155;
+}
+
+/* ── Phones: small "Get the app" bar above the bottom Call / WhatsApp / Book bar ── */
+.tt-app-mobile-bar {
+  display: none;
+}
+@media (max-width: 768px) {
+  .tt-app-mobile-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    bottom: var(--ap-bar-bottom);
+    z-index: 998;
+    padding: 8px 8px 8px 10px;
+    border-radius: 14px;
+    background: var(--ap-dark);
+    color: #fff;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+    animation: tt-app-bar-in 0.3s ease-out;
+  }
+  body.tt-booking-in-view .tt-app-mobile-bar {
+    display: none;
+  }
+}
+@keyframes tt-app-bar-in {
+  from {
+    transform: translateY(20px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.tt-app-mobile-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--ap-accent);
+  color: var(--ap-accent-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.tt-app-mobile-copy {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.2;
+  font-size: 0.8rem;
+}
+.tt-app-mobile-copy strong {
+  font-size: 0.92rem;
+}
+.tt-app-mobile-copy span {
+  opacity: 0.8;
+}
+.tt-app-mobile-get {
+  background: var(--ap-accent);
+  color: var(--ap-accent-ink) !important;
+  font-weight: 700;
+  font-size: 0.85rem;
+  padding: 8px 14px;
+  border-radius: 999px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.tt-app-mobile-close {
+  background: transparent;
+  border: 0;
+  color: rgba(255, 255, 255, 0.7);
+  width: 32px;
+  height: 32px;
+  font-size: 1rem;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* Footer offer on sites without their own footer app styles */
+.tt-footer-apps-promo {
+  padding: 24px;
+  text-align: center;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+.tt-footer-apps-promo .tt-footer-apps-title {
+  color: var(--ap-highlight);
+  font-weight: 700;
+}

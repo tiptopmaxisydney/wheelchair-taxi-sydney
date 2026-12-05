@@ -1,5 +1,6 @@
 "use client";
 
+import BookingAppPromo from "./BookingAppPromo";
 import { SuitCaseIcon } from "@/booking-widget/components/icons/SuitCaseIcon";
 import { LuggageIcon } from "@/booking-widget/components/icons/LuggageIcon";
 import { PeoplesIcon } from "@/booking-widget/components/icons/PeoplesIcon";
@@ -186,6 +187,9 @@ const Step2PassengerVehicle: React.FC<Step2PassengerVehicleProps> = ({
           </p>
         )}
       </div>
+
+      {/* App promotion (Nexus › App Promotion); hidden while the campaign is off */}
+      {showPricing && vehicleDetails?.length > 0 && <BookingAppPromo fare={Number((vehicleInfo as any)?.total_payable) || null} />}
 
       {vehicleInfo && (
         <div>

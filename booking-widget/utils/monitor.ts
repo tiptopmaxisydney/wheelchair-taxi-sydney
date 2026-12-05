@@ -11,12 +11,14 @@ export type MonitorEvent =
   | "booking_form_viewed" | "booking_started" | "journey_details_completed" | "pricing_requested" | "pricing_loaded"
   | "pricing_failed" | "vehicle_selected" | "extras_selected" | "validation_failed" | "passenger_details_completed"
   | "checkout_started" | "payment_failed" | "booking_confirmed" | "booking_submission_failed" | "booking_retry_clicked"
-  | "support_clicked" | "manual_quote_clicked" | "address_lookup_failed" | "page_error";
+  | "support_clicked" | "manual_quote_clicked" | "address_lookup_failed" | "page_error"
+  | "app_promo_viewed" | "app_download_click";
 
 export type MonitorProps = {
   step?: number; vehicle_type?: string; booking_type?: string; journey_type?: string; error_category?: string;
   http_status?: number; error_code?: string; duration_ms?: number; retry_count?: number; field?: string; fields?: string[];
   vehicles_count?: number; fare?: number; ref?: string; channel?: string;
+  placement?: string; store?: string; // app promotion
 };
 
 const randomId = (len = 20) => {
