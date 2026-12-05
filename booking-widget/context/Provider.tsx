@@ -1,4 +1,7 @@
 "use client";
+// antd v5 + React 19: without this the static message.error() toasts never render (Book Now
+// looked like it did nothing). Must load before antd renders.
+import "@ant-design/v5-patch-for-react-19";
 
 // Minimal equivalent of tiptopnextjs's src/context/Provider.tsx, scoped to exactly what
 // the booking wizard consumes: Toast (error/success/warning) + AntD theme. The full
