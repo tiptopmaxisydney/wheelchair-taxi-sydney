@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import AppPromoBanner from "@/components/app-promo/AppPromoBanner";
 import AppPromoSection from "@/components/app-promo/AppPromoSection";
 import Hero from "@/components/home/Hero";
 import AboutSection from "@/components/home/AboutSection";
@@ -36,7 +35,6 @@ export default function Home() {
       <JsonLd data={faqPageJsonLd(faqColumns.flat())} />
 
       <Hero />
-      <AppPromoBanner />
       <AboutSection />
 
       <SplitSection

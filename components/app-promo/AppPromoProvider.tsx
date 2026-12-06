@@ -89,7 +89,7 @@ export function AppQr({ svg, label = "Scan to download", appName = "app" }: { sv
   return (
     <div className="tt-app-qr">
       <div className="tt-app-qr-code" role="img" aria-label={`QR code to download the ${appName}`} dangerouslySetInnerHTML={{ __html: svg }} />
-      <span>{label}</span>
+      {label && <span>{label}</span>}
     </div>
   );
 }

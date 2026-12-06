@@ -581,8 +581,10 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
           </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 relative">
-          <div>
+        {/* Phones: Pickup (with "+ Stop") → stops → Drop-off. Wider: Pickup | Drop-off, stops underneath. */}
+        <div className="flex flex-col gap-3 md:block">
+        <div className="contents md:grid md:grid-cols-2 md:gap-3 md:relative">
+          <div className="order-1 md:order-none">
             <label className="block text-xs font-medium text-slate-500 mb-1">Pickup Location</label>
             <div className="flex items-center gap-2 border border-slate-200 rounded-xl px-3 h-[44px] transition-colors focus-within:border-[#0d1b2e] focus-within:ring-2 focus-within:ring-[#0d1b2e]/10">
               <span className="flex-shrink-0 flex items-center justify-center w-5 h-5">
@@ -605,11 +607,20 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
                   onResolve={(result) => handleAddressResolve("pickup", result)}
                 />
               </Form.Item>
+              {/* Phones: "Add a stop" lives at the end of the pickup field (no extra row). */}
+              <button
+                type="button"
+                aria-label={stops.length === 0 ? "Add a stop" : "Add another stop"}
+                onClick={() => handleAddStop()}
+                className="md:hidden flex-shrink-0 flex items-center gap-1 -mr-1 pl-2 pr-1 h-[32px] border-0 border-l border-solid border-slate-200 bg-transparent text-[13px] font-semibold text-[#0d1b2e] whitespace-nowrap"
+              >
+                <PlusIconWithBorder /> Stop
+              </button>
             </div>
             <FormFieldError form={form} name="pickup_address" />
           </div>
 
-          <div>
+          <div className="order-4 md:order-none">
             <label className="block text-xs font-medium text-slate-500 mb-1">Drop-off Location</label>
             <div className="flex items-center gap-2 border border-slate-200 rounded-xl px-3 h-[44px] transition-colors focus-within:border-[#0d1b2e] focus-within:ring-2 focus-within:ring-[#0d1b2e]/10">
               <span className="flex-shrink-0 flex items-center justify-center w-5 h-5">
@@ -646,7 +657,7 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
         </div>
 
         {stops.map((stop, index) => (
-          <div key={index} className="flex items-center gap-2 mt-3">
+          <div key={index} className="order-2 flex items-center gap-2 md:mt-3">
             <div className="flex items-center gap-2 border border-slate-200 rounded-xl px-3 h-[44px] flex-1 transition-colors focus-within:border-[#0d1b2e] focus-within:ring-2 focus-within:ring-[#0d1b2e]/10">
               <span className="flex-shrink-0 flex items-center justify-center w-5 h-5">
                 <RadioIcon />
@@ -697,15 +708,18 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
         >
           <Input type="hidden" />
         </Form.Item>
-        <FormFieldError form={form} name="stops_check" />
+        <div className="order-3 empty:hidden">
+          <FormFieldError form={form} name="stops_check" />
+        </div>
 
         <button
           type="button"
-          className="mt-3 flex items-center gap-2 text-sm text-[#0d1b2e] font-medium hover:opacity-80"
+          className="hidden md:flex items-center gap-2 text-sm text-[#0d1b2e] font-medium hover:opacity-80 md:mt-3"
           onClick={() => handleAddStop()}
         >
           <PlusIconWithBorder /> {stops.length === 0 ? "Add a stop" : "Add another stop"}
         </button>
+        </div>
       </div>
 
       {/* Booking is always "Exact Time" now — no user-facing choice, just a fixed value */}
