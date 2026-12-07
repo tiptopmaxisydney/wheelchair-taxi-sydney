@@ -82,11 +82,16 @@ const BookingWizard: React.FC<BookingWizardProps> = ({
   const isAirportPickupBooking = isAirportTransfer && transferPointValue === "pickup";
 
   const { Toast } = useContext(GlobalContext);
+  const [isReturnTrip, setIsReturnTrip] = useState(false);
+  // Return Transfer Type: the return leg's own airport pickup / drop-off (step 1) + flight (step 2).
+  const returnTransferPoint = Form.useWatch("return_transfer_point", form);
+  const isReturnAirport = isAirportTransfer && isReturnTrip;
+  const isReturnAirportPickup = isReturnAirport && returnTransferPoint === "pickup";
   const [airlineOptions, setAirlineOptions] = useState<{ label: string; options: { value: string; label: string }[] }[]>([]);
   const [airlineOptionsLoading, setAirlineOptionsLoading] = useState(false);
 
   useEffect(() => {
-    if (!isAirportPickupBooking || airlineOptions.length) return;
+    if (!(isAirportPickupBooking || isReturnAirportPickup) || airlineOptions.length) return;
     (async () => {
       try {
         setAirlineOptionsLoading(true);
@@ -104,9 +109,8 @@ const BookingWizard: React.FC<BookingWizardProps> = ({
         setAirlineOptionsLoading(false);
       }
     })();
-  }, [isAirportPickupBooking]);
+  }, [isAirportPickupBooking, isReturnAirportPickup]);
 
-  const [isReturnTrip, setIsReturnTrip] = useState(false);
   const [showFlightFields, setShowFlightFields] = useState(false);
   const [selectedFilters, setSelectedFilters] = useState<string[]>([]);
   const [isAgreed, setIsAgreed] = useState(false);
@@ -222,6 +226,8 @@ const BookingWizard: React.FC<BookingWizardProps> = ({
           ...(isReturnTrip
             ? ["return_pickup_address", "return_drop_address", "return_date", "return_time"]
             : []),
+          ...(isReturnAirport ? ["return_transfer_point"] : []),
+          ...(isReturnAirportPickup ? ["return_airport_pickup_type"] : []),
         ];
         await form.validateFields(fields);
         track("journey_details_completed", {

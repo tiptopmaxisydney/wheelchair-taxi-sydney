@@ -134,6 +134,17 @@ const BookingSummaryPanel: React.FC<BookingSummaryPanelProps> = ({
   const airlineLabel = airlineOptions
     .flatMap((group) => group.options)
     .find((option) => option.value === trip?.airline)?.label;
+  // Return leg's own flight (Return Transfer Type).
+  const returnAirlineLabel = airlineOptions
+    .flatMap((group) => group.options)
+    .find((option) => option.value === trip?.return_airline)?.label;
+  const returnFlightText = !(isReturnTrip && isAirportTransfer)
+    ? ""
+    : trip?.return_transfer_point === "pickup" && (returnAirlineLabel || trip?.return_flight_number)
+      ? `${[returnAirlineLabel, trip?.return_flight_number].filter(Boolean).join(" ")}${trip?.return_flight_arrival_time ? `, lands ${formatDateTime(trip.return_flight_arrival_time, "hh:mm A")}` : ""}`
+      : trip?.return_transfer_point === "drop" && trip?.return_flight_departure_time
+        ? `departs ${formatDateTime(trip.return_flight_departure_time, "DD MMM hh:mm A")}`
+        : "";
 
   const stopNames = (stops || []).map((s) => s?.name).filter(Boolean) as string[];
   const journeyType = isAirportTransfer
@@ -265,7 +276,7 @@ const BookingSummaryPanel: React.FC<BookingSummaryPanelProps> = ({
                 </div>
               )}
 
-              {currentStep >= 3 && (chosen || extras || isAirportPickupBooking || passenger?.notes) && (
+              {currentStep >= 3 && (chosen || extras || isAirportPickupBooking || returnFlightText || passenger?.notes) && (
                 <div className="flex flex-col gap-1 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">
                   {chosen && <span><span className="font-semibold text-slate-700">Booked for:</span> {chosen}</span>}
                   {extras && <span><span className="font-semibold text-slate-700">Extras:</span> {extras}</span>}
@@ -274,6 +285,11 @@ const BookingSummaryPanel: React.FC<BookingSummaryPanelProps> = ({
                       <span className="font-semibold text-slate-700">Flight:</span>{" "}
                       {[airlineLabel, trip?.flight_number].filter(Boolean).join(" ")}
                       {trip?.flight_arrival_time ? `, lands ${formatDateTime(trip.flight_arrival_time, "hh:mm A")}` : ""}
+                    </span>
+                  )}
+                  {returnFlightText && (
+                    <span>
+                      <span className="font-semibold text-slate-700">Return flight:</span> {returnFlightText}
                     </span>
                   )}
                   {passenger?.notes && <span className="break-words"><span className="font-semibold text-slate-700">Notes:</span> {passenger.notes}</span>}

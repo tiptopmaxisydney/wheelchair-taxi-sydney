@@ -102,6 +102,11 @@ const Step2PassengerVehicle: React.FC<Step2PassengerVehicleProps> = ({
   const notesLength = ((Form.useWatch("notes", form2) as string | undefined) ?? "").length;
   const transferPointValue = Form.useWatch("transfer_point", form);
   const isAirportPickup = bookingTransferType === "airport_transfer" && transferPointValue === "pickup";
+  // Return leg's own flight (Return Transfer Type, chosen on step 1).
+  const returnTransferPoint = Form.useWatch("return_transfer_point", form);
+  const isReturnAirport = isReturnTrip && bookingTransferType === "airport_transfer";
+  const isReturnAirportPickup = isReturnAirport && returnTransferPoint === "pickup";
+  const isReturnAirportDropoff = isReturnAirport && returnTransferPoint === "drop";
 
   // ── Luggage: each counter starts unanswered (null); "No luggage" answers all three with 0.
   const largeValue = Form.useWatch("luggage", form2);
@@ -389,6 +394,94 @@ const Step2PassengerVehicle: React.FC<Step2PassengerVehicleProps> = ({
                   </div>
                 </div>
               </Form>
+            </div>
+          )}
+
+          {(isReturnAirportPickup || isReturnAirportDropoff) && (
+            <div className="mb-4">
+              <h3 className="fw-semibold mb-2 text-[#0d1b2e]">
+                {isReturnAirportPickup ? "Return Flight Details" : "Return Flight"}{" "}
+                {isReturnAirportDropoff && <span className="text-sm font-normal text-slate-500">(optional)</span>}
+              </h3>
+              <Form form={form} component={false}>
+                {isReturnAirportPickup ? (
+                  <div className="grid grid-cols-1 @2xl:grid-cols-3 gap-3">
+                    <div className="flex items-center gap-2 border border-slate-200 rounded-xl px-3 h-[44px] transition-colors focus-within:border-[#0d1b2e] focus-within:ring-2 focus-within:ring-[#0d1b2e]/10">
+                      <span className="flex-shrink-0 flex items-center">
+                        <FlightIcon />
+                      </span>
+                      <Form.Item name="return_airline" className="w-100 mb-0 flex-1" noStyle>
+                        <Select
+                          size="large"
+                          variant="borderless"
+                          className="w-100 !h-[42px] !p-0 [&_.ant-select-selector]:!h-[42px] [&_.ant-select-selector]:!items-center [&_.ant-select-selection-item]:!h-[42px] [&_.ant-select-selection-item]:!leading-[42px] [&_.ant-select-selection-placeholder]:!h-[42px] [&_.ant-select-selection-placeholder]:!leading-[42px] [&_.ant-select-selection-search-input]:!h-[42px] [&_.ant-select-selection-search-input]:!leading-[42px]"
+                          placeholder="Select Airline"
+                          allowClear
+                          showSearch
+                          options={airlineOptions}
+                          loading={airlineOptionsLoading}
+                          disabled={airlineOptionsLoading}
+                          filterOption={(input, option: any) =>
+                            !!option?.label && option.label.toLowerCase().includes(input.toLowerCase())
+                          }
+                        />
+                      </Form.Item>
+                    </div>
+
+                    <div className="flex items-center gap-2 border border-slate-200 rounded-xl px-3 h-[44px] transition-colors focus-within:border-[#0d1b2e] focus-within:ring-2 focus-within:ring-[#0d1b2e]/10">
+                      <span className="flex-shrink-0 flex items-center">
+                        <FlightIcon />
+                      </span>
+                      <Form.Item name="return_flight_number" className="w-100 mb-0 flex-1" noStyle>
+                        <Input type="text" size="large" variant="borderless" className="!p-0" placeholder="Return Flight Number" />
+                      </Form.Item>
+                    </div>
+
+                    <div className="flex items-center gap-2 border border-slate-200 rounded-xl px-3 h-[44px] transition-colors focus-within:border-[#0d1b2e] focus-within:ring-2 focus-within:ring-[#0d1b2e]/10">
+                      <span className="flex-shrink-0 flex items-center">
+                        <ClockIcon />
+                      </span>
+                      <Form.Item name="return_flight_arrival_time" className="w-100 mb-0 flex-1" noStyle>
+                        <DatePicker
+                          size="large"
+                          variant="borderless"
+                          inputReadOnly
+                          className="w-100 !p-0"
+                          showTime={{ format: "hh:mm A", use12Hours: true }}
+                          format="DD MMM YYYY hh:mm A"
+                          placeholder="Flight Arrival Time"
+                          suffixIcon=""
+                        />
+                      </Form.Item>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 @2xl:grid-cols-3 gap-3">
+                    <div className="flex items-center gap-2 border border-slate-200 rounded-xl px-3 h-[44px] transition-colors focus-within:border-[#0d1b2e] focus-within:ring-2 focus-within:ring-[#0d1b2e]/10">
+                      <span className="flex-shrink-0 flex items-center">
+                        <ClockIcon />
+                      </span>
+                      <Form.Item name="return_flight_departure_time" className="w-100 mb-0 flex-1" noStyle>
+                        <DatePicker
+                          size="large"
+                          variant="borderless"
+                          inputReadOnly
+                          className="w-100 !p-0"
+                          showTime={{ format: "hh:mm A", use12Hours: true }}
+                          format="DD MMM YYYY hh:mm A"
+                          placeholder="Flight Departure Time"
+                          suffixIcon=""
+                        />
+                      </Form.Item>
+                    </div>
+                  </div>
+                )}
+              </Form>
+              <p className="mt-2 mb-0 text-xs text-slate-500">
+                {isReturnAirportPickup
+                  ? "We track your return flight. Your return pickup time is the return date and time you chose on step 1."
+                  : "Helps your driver get you to the airport on time. Your return pickup time is the return date and time you chose on step 1."}
+              </p>
             </div>
           )}
 

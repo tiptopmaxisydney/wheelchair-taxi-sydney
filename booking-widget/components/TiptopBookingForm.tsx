@@ -20,6 +20,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import dayjs from "dayjs";
 import { getAttribution, getCurrentPage } from "@/booking-widget/utils/attribution";
 import { emitPricingStatus, errorCategory, PRICING_RETRY_EVENT, reportFailure, supportReference, track } from "@/booking-widget/utils/monitor";
+import { RETURN_FLIGHT_FORM_FIELDS, returnFlightPayload } from "@/booking-widget/utils/returnFlight";
 
 interface BookingFormProps {
   pickupLatLng: {
@@ -133,6 +134,8 @@ export default function TiptopBookingForm() {
     delete values.time;
     delete values.return_date;
     delete values.return_time;
+    // Return Transfer Type fields are sent by returnFlightPayload (cleaned, times in ms).
+    for (const k of RETURN_FLIGHT_FORM_FIELDS) delete values[k];
 
     try {
       setLoadingSubmit(true);
@@ -199,6 +202,11 @@ export default function TiptopBookingForm() {
               return_stops: bookingFormData?.return_stops,
             }
           : {}),
+        // Return leg's own airport transfer type + flight (stored on the return booking).
+        ...returnFlightPayload(form, {
+          isReturnTrip: !!bookingFormData?.is_return_trip,
+          isAirportTransfer: form.getFieldValue("booking_transfer_type") === "airport_transfer",
+        }),
       };
 
       if (country == "in") {
@@ -492,7 +500,7 @@ export default function TiptopBookingForm() {
             onFinishFailed={({ errorFields }) => {
               const first = errorFields?.[0];
               const name = String(first?.name?.[0] ?? "");
-              const step2Fields = ["vehicle_id", "airline", "flight_number", "flight_arrival_time", "arrival_date"];
+              const step2Fields = ["vehicle_id", "airline", "flight_number", "flight_arrival_time", "arrival_date", "return_airline", "return_flight_number", "return_flight_arrival_time", "return_flight_departure_time"];
               setCurrentStep(step2Fields.includes(name) ? 2 : 1);
               message.error(first?.errors?.[0] || "Please check your journey details.");
               track("validation_failed", { step: 4, fields: (errorFields || []).map((f: any) => String(f?.name?.[0] ?? "")).filter(Boolean) });

@@ -18,6 +18,7 @@ import dayjs from "dayjs";
 import { useSearchParams } from "next/navigation";
 import { GlobalContext } from "@/booking-widget/context/Provider";
 import henceforthApi, { center } from "@/booking-widget/utils/api";
+import { oppositeTransferPoint } from "@/booking-widget/utils/returnFlight";
 
 const { Option } = Select;
 
@@ -112,8 +113,15 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
   const [airportOptions, setAirportOptions] = useState<{ value: string; label: string; address: string; lat: number; lng: number }[]>([]);
   const [airportOptionsLoading, setAirportOptionsLoading] = useState(false);
 
+  // Return Transfer Type: the return leg's own Airport Pickup / Drop-off + flight (same as Nexus).
+  // Defaults to the opposite of the outbound leg until the customer picks one.
+  const returnTransferPoint = Form.useWatch("return_transfer_point", form);
+  const isReturnAirport = isAirportTransfer && isReturnTrip;
+  const isReturnAirportPickup = isReturnAirport && returnTransferPoint === "pickup";
+  const returnPointTouched = useRef(false);
+
   useEffect(() => {
-    if (!isAirportPickup || airportOptions.length) return;
+    if (!(isAirportPickup || isReturnAirportPickup) || airportOptions.length) return;
     (async () => {
       try {
         setAirportOptionsLoading(true);
@@ -125,7 +133,7 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
         setAirportOptionsLoading(false);
       }
     })();
-  }, [isAirportPickup]);
+  }, [isAirportPickup, isReturnAirportPickup]);
 
   const onSelectAirport = (value: string) => {
     const selected = airportOptions.find((a) => a.value === value);
@@ -135,6 +143,40 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
     markPicked("pickup_address", selected.address);
     form.setFieldValue("time", null);
   };
+
+  // Return airport pickup: the airport's arrivals pickup point becomes the return pickup location.
+  const onSelectReturnAirport = (value: string) => {
+    const selected = airportOptions.find((a) => a.value === value);
+    if (!selected) return;
+    setReturnPickupLatLng({ lat: Number(selected.lat), lng: Number(selected.lng) });
+    setReturnPickupAddress(selected.address);
+    form.setFieldValue("return_pickup_address", selected.address);
+    markPicked("return_pickup_address", selected.address);
+  };
+
+  useEffect(() => {
+    if (!isReturnAirport) {
+      returnPointTouched.current = false;
+      form.setFieldsValue({
+        return_transfer_point: null,
+        return_airport_pickup_type: null,
+        return_airline: null,
+        return_flight_number: null,
+        return_flight_arrival_time: null,
+        return_flight_departure_time: null,
+      });
+      return;
+    }
+    if (!returnPointTouched.current) form.setFieldValue("return_transfer_point", oppositeTransferPoint(transferPointValue));
+  }, [isReturnAirport, transferPointValue]);
+
+  // Arrival flight fields only apply to a return pickup, the departure time only to a return drop-off.
+  useEffect(() => {
+    if (returnTransferPoint === "pickup") form.setFieldValue("return_flight_departure_time", null);
+    if (returnTransferPoint === "drop") {
+      form.setFieldsValue({ return_airport_pickup_type: null, return_airline: null, return_flight_number: null, return_flight_arrival_time: null });
+    }
+  }, [returnTransferPoint]);
 
   // Clear the airport sub-fields whenever the user backs out of Airport Transfer,
   // or switches to Airport Drop-off (flight details only apply to pickups).
@@ -803,6 +845,52 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
       {isReturnTrip && (
         <div className="mb-3 border rounded-xl bg-slate-50 p-4 mt-3">
           <h3 className="fw-semibold mb-3 text-[#0d1b2e]">Return Trip Details</h3>
+
+          {isReturnAirport && (
+            <div className="mb-3">
+              <label className="block text-xs font-medium text-slate-500 mb-1">Return Transfer Type</label>
+              <Form.Item
+                name="return_transfer_point"
+                className="mb-0"
+                rules={[{ required: true, message: "Please select the return transfer type" }]}
+              >
+                <Radio.Group onChange={() => { returnPointTouched.current = true; }}>
+                  <Radio value="pickup">Airport Pickup</Radio>
+                  <Radio value="drop">Airport Drop-off</Radio>
+                </Radio.Group>
+              </Form.Item>
+
+              {isReturnAirportPickup && (
+                <div className="mt-2">
+                  <label className="block text-xs font-medium text-slate-500 mb-1">Return Pickup Airport</label>
+                  <div className="flex items-center gap-2 border border-slate-200 rounded-xl px-3 bg-white h-[44px] transition-colors focus-within:border-[#0d1b2e] focus-within:ring-2 focus-within:ring-[#0d1b2e]/10">
+                    <span className="flex-shrink-0 flex items-center justify-center w-5 h-5">
+                      <PinIcon />
+                    </span>
+                    <Form.Item
+                      name="return_airport_pickup_type"
+                      className="w-100 mb-0 flex-1"
+                      noStyle
+                      rules={[{ required: true, message: "Please select the airport you fly into" }]}
+                    >
+                      <Select
+                        size="large"
+                        variant="borderless"
+                        className="w-100 !h-[42px] !p-0 [&_.ant-select-selector]:!h-[42px] [&_.ant-select-selector]:!items-center [&_.ant-select-selection-item]:!h-[42px] [&_.ant-select-selection-item]:!leading-[42px] [&_.ant-select-selection-placeholder]:!h-[42px] [&_.ant-select-selection-placeholder]:!leading-[42px] [&_.ant-select-selection-search-input]:!h-[42px] [&_.ant-select-selection-search-input]:!leading-[42px]"
+                        placeholder={airportOptionsLoading ? "Loading airports..." : "Select Airport"}
+                        allowClear
+                        loading={airportOptionsLoading}
+                        disabled={airportOptionsLoading}
+                        onChange={onSelectReturnAirport}
+                        options={airportOptions.map(({ value, label }) => ({ value, label }))}
+                      />
+                    </Form.Item>
+                  </div>
+                  <FormFieldError form={form} name="return_airport_pickup_type" />
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>

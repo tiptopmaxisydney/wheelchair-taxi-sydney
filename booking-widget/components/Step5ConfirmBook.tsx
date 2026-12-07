@@ -4,6 +4,7 @@ import { luggageSummary } from "@/booking-widget/utils/luggage";
 import { IVehicleDetails } from "@/booking-widget/interfaces/createBooking";
 import { computeFare } from "@/booking-widget/utils/fare";
 import { Checkbox, Divider, Form, FormInstance } from "antd";
+import { transferPointLabel } from "@/booking-widget/utils/returnFlight";
 
 interface Step5ConfirmBookProps {
   form: FormInstance;
@@ -77,6 +78,10 @@ const Step5ConfirmBook: React.FC<Step5ConfirmBookProps> = ({
   const airlineLabel = airlineOptions
     .flatMap((group) => group.options)
     .find((option) => option.value === trip?.airline)?.label;
+  const returnAirlineLabel = airlineOptions
+    .flatMap((group) => group.options)
+    .find((option) => option.value === trip?.return_airline)?.label;
+  const returnPoint = isReturnTrip && isAirportTransfer ? trip?.return_transfer_point : null;
 
   return (
     <div>
@@ -143,6 +148,32 @@ const Step5ConfirmBook: React.FC<Step5ConfirmBookProps> = ({
                 value={formatDateTime(trip?.flight_arrival_time, "DD MMM YYYY hh:mm A")}
                 full
               />
+            </>
+          )}
+
+          {returnPoint && (
+            <>
+              <SummaryDivider />
+              <SummaryRow label="Return transfer" value={transferPointLabel(returnPoint)} />
+              {returnPoint === "pickup" ? (
+                <>
+                  <SummaryRow label="Return airline" value={returnAirlineLabel} />
+                  <SummaryRow label="Return flight number" value={trip?.return_flight_number} />
+                  <SummaryRow
+                    label="Return flight arrival"
+                    value={formatDateTime(trip?.return_flight_arrival_time, "DD MMM YYYY hh:mm A")}
+                    full
+                  />
+                </>
+              ) : (
+                trip?.return_flight_departure_time && (
+                  <SummaryRow
+                    label="Return flight departure"
+                    value={formatDateTime(trip?.return_flight_departure_time, "DD MMM YYYY hh:mm A")}
+                    full
+                  />
+                )
+              )}
             </>
           )}
 
