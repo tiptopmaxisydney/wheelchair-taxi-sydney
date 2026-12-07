@@ -1712,3 +1712,16 @@ img {
 body.tt-booking-in-view .wt-sticky-cta {
   display: none !important;
 }
+
+/* Bootstrap-style helpers the booking widget (ported from tiptopnextjs) relies on. Without .w-100
+   the airport / airline selects and date pickers shrank to their placeholder width, cutting off
+   airport names and the dropdown options. */
+.w-100 {
+  width: 100% !important;
+}
+.fw-semibold {
+  font-weight: 600 !important;
+}
+.fw-bold {
+  font-weight: 700 !important;
+}

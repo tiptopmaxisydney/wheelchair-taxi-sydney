@@ -55,6 +55,11 @@
   border-radius: 8px !important;
   font-size: 16px !important;
 }
+/* The searchable selects' search box (airline, airport) sits on top of the placeholder: keep it
+   see-through, or the white background above hides "Select Airline". */
+.create-booking .ant-select .ant-select-selection-search-input {
+  background: transparent !important;
+}
 .create-booking input::placeholder,
 .create-booking select::placeholder,
 .create-booking .ant-picker::placeholder,

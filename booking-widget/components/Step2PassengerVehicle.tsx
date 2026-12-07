@@ -405,7 +405,7 @@ const Step2PassengerVehicle: React.FC<Step2PassengerVehicleProps> = ({
               </h3>
               <Form form={form} component={false}>
                 {isReturnAirportPickup ? (
-                  <div className="grid grid-cols-1 @2xl:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <div className="flex items-center gap-2 border border-slate-200 rounded-xl px-3 h-[44px] transition-colors focus-within:border-[#0d1b2e] focus-within:ring-2 focus-within:ring-[#0d1b2e]/10">
                       <span className="flex-shrink-0 flex items-center">
                         <FlightIcon />
@@ -456,7 +456,7 @@ const Step2PassengerVehicle: React.FC<Step2PassengerVehicleProps> = ({
                     </div>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 @2xl:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <div className="flex items-center gap-2 border border-slate-200 rounded-xl px-3 h-[44px] transition-colors focus-within:border-[#0d1b2e] focus-within:ring-2 focus-within:ring-[#0d1b2e]/10">
                       <span className="flex-shrink-0 flex items-center">
                         <ClockIcon />
