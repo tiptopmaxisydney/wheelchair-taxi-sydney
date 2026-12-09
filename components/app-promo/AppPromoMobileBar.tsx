@@ -39,24 +39,23 @@ export default function AppPromoMobileBar() {
     return () => mq.removeEventListener("change", sync);
   }, []);
 
-  // Phones: lets the booking form lift its sticky Back / Next bar above this bar.
-  const phoneBarOn =
-    !!promo && show && !wide && !pathname?.startsWith("/thank-you");
+  // Lets the booking form lift its sticky Back / Next bar above this bar (phones and desktop).
+  const barOn = !!promo && show && !pathname?.startsWith("/thank-you");
   useEffect(() => {
-    document.body.classList.toggle("tt-app-bar-on", phoneBarOn);
+    document.body.classList.toggle("tt-app-bar-on", barOn);
     return () => document.body.classList.remove("tt-app-bar-on");
-  }, [phoneBarOn]);
+  }, [barOn]);
   // The bar's real height (it differs by brand / app name), so the form's bar sits exactly above it.
   useEffect(() => {
     const el = ref.current;
-    if (!phoneBarOn || !el || typeof ResizeObserver === "undefined") return;
+    if (!barOn || !el || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(() => document.body.style.setProperty("--tt-app-bar-h", `${el.offsetHeight}px`));
     ro.observe(el);
     return () => {
       ro.disconnect();
       document.body.style.removeProperty("--tt-app-bar-h");
     };
-  }, [phoneBarOn, ref]);
+  }, [barOn, wide, ref]);
 
   if (!promo || !show || pathname?.startsWith("/thank-you")) return null;
   const close = () => setShow(false);

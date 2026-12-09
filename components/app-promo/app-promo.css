@@ -390,6 +390,13 @@
     bottom: var(--tt-app-bar-h, 54px);
   }
 }
+/* Desktop: the offer is a full-width strip fixed to the bottom, so the form's sticky
+   Back / Next bar stops just above it instead of hiding underneath. */
+@media (min-width: 769px) {
+  body.tt-app-bar-on .tt-wizard-nav {
+    bottom: var(--tt-app-bar-h, 64px);
+  }
+}
 @keyframes tt-app-bar-in {
   from {
     transform: translateY(20px);
