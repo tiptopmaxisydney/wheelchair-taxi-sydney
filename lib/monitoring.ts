@@ -11,6 +11,22 @@ export const SITE_KEY = "wheelchair";
 
 const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
 
+// Never report from a developer PC. `npm run build && npm start` on localhost is a production
+// build too, so NODE_ENV alone doesn't catch it: drop browser events from local/LAN addresses.
+// (Browser only: on the server the request host can be the proxy's localhost.)
+const LOCAL_HOST = /^(localhost|0\.0\.0\.0|\[::1\]|127(\.\d+){3}|10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2}|[\w-]+\.local)$/i;
+// Search-engine crawlers and headless test browsers: their failures aren't customer problems.
+const BOT_UA = /bot\b|crawl|spider|slurp|lighthouse|headless|bingpreview|facebookexternalhit/i;
+
+function dropEvent(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return LOCAL_HOST.test(window.location.hostname) || BOT_UA.test(navigator.userAgent || "");
+  } catch {
+    return false;
+  }
+}
+
 export const sentryOptions = {
   dsn,
   // Only production builds report. `next dev` on a developer PC (localhost) used to send its
@@ -32,10 +48,11 @@ export const sentryOptions = {
     genAI: { inputs: false, outputs: false },
   },
   initialScope: { tags: { site: SITE_KEY } },
+  beforeSend: (event) => (dropEvent() ? null : event),
   ignoreErrors: [
     // Visitor left / bot cut the connection while React streamed the page (RSC "Connection closed.",
     // Node "destination stream closed early"). The page itself is fine.
-    /^Connection closed\.?$/,
+    /Connection closed\.?$/,
     /The destination stream closed early/,
     // Next.js router rejects with this when a newer navigation starts before the last one finished.
     /Route change cancelled/,
