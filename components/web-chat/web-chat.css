@@ -187,3 +187,49 @@
   background: var(--ttc-primary);
   color: #fff;
 }
+
+/* ── TipTop AI Booking Agent: quick actions, live quote, payment ── */
+.ttc-quick { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 4px; }
+.ttc-quick button {
+  border: 1px solid var(--ttc-primary);
+  background: #fff;
+  color: var(--ttc-primary);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ttc-quick button:hover { background: var(--ttc-soft); }
+.ttc-options { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 4px; }
+.ttc-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+}
+.ttc-option.is-on { border-color: var(--ttc-primary); box-shadow: 0 0 0 1px var(--ttc-primary); }
+.ttc-option.is-off { opacity: 0.55; cursor: not-allowed; }
+.ttc-option input { accent-color: var(--ttc-primary); margin: 0; }
+.ttc-option-name { display: flex; flex-direction: column; font-weight: 600; font-size: 14px; flex: 1; min-width: 0; }
+.ttc-option-name small { font-weight: 400; color: #6b7280; font-size: 12px; }
+.ttc-option-name small.ttc-bad { color: #b91c1c; }
+.ttc-price { font-weight: 700; font-size: 15px; white-space: nowrap; }
+.ttc-accept { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 4px; font-size: 13px; }
+.ttc-field { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
+.ttc-field select { font: inherit; font-weight: 400; padding: 6px 8px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; }
+.ttc-check { display: flex; align-items: flex-start; gap: 6px; }
+.ttc-check input { margin-top: 3px; accent-color: var(--ttc-primary); }
+.ttc-check a { color: var(--ttc-primary); text-decoration: underline; }
+.ttc-pay p { margin: 4px 0 !important; }
+.ttc-pay-btn { display: inline-flex; justify-content: center; text-decoration: none; margin: 6px 0; }
+.ttc-pay-booking_confirmed, .ttc-pay-booked { border-left: 4px solid #16a34a; }
+.ttc-pay-payment_failed, .ttc-pay-paid_processing { border-left: 4px solid #dc2626; }
+.ttc-pay-payment_pending, .ttc-pay-quote_created { border-left: 4px solid var(--ttc-accent); }
+
+/* Chat on the right: the movable app QR card and the back-to-top button start on the left instead. */
+body:has(.ttc-root.ttc-right) .tt-app-float-qr:not(.is-moved) { right: auto; left: 16px; }
+body:has(.ttc-root.ttc-right) .tt-back-to-top { right: auto; left: 18px; }

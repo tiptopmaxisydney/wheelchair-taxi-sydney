@@ -155,7 +155,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
             <StickyCta />
             <AppPromoMobileBar />
           </AppPromoProvider>
-          <WebChat site="wheelchair" brand="Wheelchair Taxi Sydney" side="left" />
+          <WebChat site="wheelchair" brand="Wheelchair Taxi Sydney" />
         </AntdRegistry>
 
         {(siteConfig.googleAdsId || GA_MEASUREMENT_ID) && (
