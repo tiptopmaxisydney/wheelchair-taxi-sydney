@@ -154,7 +154,11 @@ export default function WebChat({ site, brand, side = "left", offset }: { site: 
 
   const status = chat?.status;
   const subtitle = status === "agent" && chat?.agent_name ? `Chatting with ${chat.agent_name}` : status === "waiting" ? "A team member will join shortly" : "Booking assistant · replies instantly";
-  const showReview = !!chat && chat.ready_for_review && !chat.confirmed && !chat.converted;
+  // The card shows once the details are complete, or as soon as the assistant asks the customer to
+  // confirm — with anything still needed listed and Confirm disabled until it is complete.
+  const lastAi = [...messages].reverse().find((m) => m.from === "ai" || m.from === "agent");
+  const askedToConfirm = !!lastAi && /confirm details|summary (shown )?below/i.test(lastAi.text);
+  const showReview = !!chat && !chat.confirmed && !chat.converted && chat.summary.length > 0 && (chat.ready_for_review || askedToConfirm);
 
   return (
     <div className={`ttc-root ttc-${side}`} style={offset ? ({ "--ttc-gap": `${offset}px` } as CSSProperties) : undefined}>
@@ -182,7 +186,7 @@ export default function WebChat({ site, brand, side = "left", offset }: { site: 
             ))}
             {busy && <div className="ttc-msg ttc-ai ttc-typing" aria-label="Typing"><span /><span /><span /></div>}
 
-            {chat && chat.problems.length > 0 && chat.missing.length === 0 && (
+            {chat && !showReview && chat.problems.length > 0 && chat.missing.length === 0 && (
               <div className="ttc-card ttc-warn">{chat.problems.map((p) => <p key={p}>{p}</p>)}</div>
             )}
 
@@ -194,8 +198,14 @@ export default function WebChat({ site, brand, side = "left", offset }: { site: 
                     <div key={r.label}><dt>{r.label}</dt><dd>{r.value}</dd></div>
                   ))}
                 </dl>
+                {(chat!.missing.length > 0 || chat!.problems.length > 0) && (
+                  <div className="ttc-warn ttc-need">
+                    {chat!.missing.length > 0 && <p>Still needed: {chat!.missing.join(", ")}. Just type it in the chat.</p>}
+                    {chat!.problems.map((p) => <p key={p}>{p}</p>)}
+                  </div>
+                )}
                 <div className="ttc-card-actions">
-                  <button type="button" className="ttc-primary" disabled={busy} onClick={() => run((token) => call(`${token}/confirm`, { method: "POST" }))}>Confirm details</button>
+                  <button type="button" className="ttc-primary" disabled={busy || !chat!.ready_for_review} onClick={() => run((token) => call(`${token}/confirm`, { method: "POST" }))}>Confirm details</button>
                   <button type="button" className="ttc-link" onClick={() => { setText("I need to change "); inputRef.current?.focus(); }}>Something’s wrong</button>
                 </div>
                 <small>Prices, availability and payment are confirmed by our team — nothing is booked until they confirm it with you.</small>
