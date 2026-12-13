@@ -3,6 +3,8 @@ import { appQrSvg, getAppPromo } from "@/lib/appPromo";
 import { AppPromoProvider } from "@/components/app-promo/AppPromoProvider";
 import AppPromoMobileBar from "@/components/app-promo/AppPromoMobileBar";
 import "@/components/app-promo/app-promo.css";
+import "@/components/web-chat/web-chat.css";
+import WebChat from "@/components/web-chat/WebChat";
 import localFont from "next/font/local";
 import Script from "next/script";
 import { AntdRegistry } from "@ant-design/nextjs-registry";
@@ -153,6 +155,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
             <StickyCta />
             <AppPromoMobileBar />
           </AppPromoProvider>
+          <WebChat site="wheelchair" brand="Wheelchair Taxi Sydney" side="left" />
         </AntdRegistry>
 
         {(siteConfig.googleAdsId || GA_MEASUREMENT_ID) && (

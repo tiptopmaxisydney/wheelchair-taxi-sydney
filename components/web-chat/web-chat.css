@@ -1,0 +1,188 @@
+/* Issue #26: website chat. Same file on all 4 brand sites; colours come from each site's --ap-* brand
+   variables (components/app-promo/app-promo.css). Prefix ttc- so nothing clashes with site styles. */
+.ttc-root {
+  --ttc-primary: var(--ap-primary, #1a4fbd);
+  --ttc-dark: var(--ap-dark, #0d1b2e);
+  --ttc-accent: var(--ap-accent, #ffc900);
+  --ttc-soft: var(--ap-soft, #eef3ff);
+  --ttc-gap: 20px;
+  /* Above the app-promotion bar when it is showing. */
+  --ttc-bottom: calc(var(--tt-app-bar-h, 0px) + var(--ttc-gap));
+  position: fixed;
+  bottom: var(--ttc-bottom);
+  z-index: 1001;
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.4;
+  color: #1f2937;
+}
+.ttc-left { left: 20px; }
+.ttc-right { right: 20px; }
+@media (max-width: 768px) {
+  /* Phones: above the site's bottom Call / Book bar (and the app bar on top of it). */
+  .ttc-root { --ttc-bottom: calc(var(--ap-bar-bottom, 16px) + var(--tt-app-bar-h, 0px) + 10px); }
+  .ttc-left { left: 12px; }
+  .ttc-right { right: 12px; }
+}
+
+.ttc-root *, .ttc-root *::before, .ttc-root *::after { box-sizing: border-box; }
+.ttc-root p { margin: 0 !important; }
+.ttc-root button { font: inherit; cursor: pointer; }
+.ttc-root button:disabled { cursor: not-allowed; opacity: 0.6; }
+
+.ttc-launcher {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0 18px 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ttc-primary);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgba(13, 27, 46, 0.28);
+  transition: transform 0.15s ease;
+}
+.ttc-launcher:hover { transform: translateY(-2px); }
+.ttc-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
+}
+@media (max-width: 768px) {
+  .ttc-launcher { width: 52px; padding: 0; justify-content: center; }
+  .ttc-launcher-label { display: none; }
+}
+
+.ttc-panel {
+  display: flex;
+  flex-direction: column;
+  width: 370px;
+  height: min(600px, calc(100vh - var(--ttc-bottom) - 24px));
+  overflow: hidden;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 16px 48px rgba(13, 27, 46, 0.3);
+}
+@media (max-width: 480px) {
+  .ttc-panel { width: calc(100vw - 24px); height: calc(100vh - var(--ttc-bottom) - 16px); }
+}
+
+.ttc-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 12px 12px 16px;
+  background: var(--ttc-dark);
+  color: #fff;
+}
+.ttc-head-text { display: flex; flex: 1; min-width: 0; flex-direction: column; }
+.ttc-head-text strong { font-size: 15px; }
+.ttc-head-text span { font-size: 12px; opacity: 0.8; }
+.ttc-agent-btn {
+  flex-shrink: 0;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ttc-accent);
+  color: var(--ap-accent-ink, #000);
+  font-size: 12px !important;
+  font-weight: 600;
+}
+.ttc-close {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 20px !important;
+  line-height: 1;
+}
+
+.ttc-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  padding: 14px;
+  background: #f6f7f9;
+}
+.ttc-msg {
+  max-width: 85%;
+  padding: 8px 12px;
+  border-radius: 14px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.ttc-customer { align-self: flex-end; background: var(--ttc-primary); color: #fff; border-bottom-right-radius: 4px; }
+.ttc-ai { align-self: flex-start; background: #fff; border: 1px solid #e5e7eb; border-bottom-left-radius: 4px; }
+.ttc-msg.ttc-agent { align-self: flex-start; background: var(--ttc-soft); border: 1px solid var(--ap-soft-border, #c9d8ff); border-bottom-left-radius: 4px; }
+.ttc-system { align-self: center; max-width: 95%; background: transparent; color: #6b7280; font-size: 13px; text-align: center; }
+.ttc-name { display: block; margin-bottom: 2px; font-size: 12px; font-weight: 600; color: var(--ttc-primary); }
+
+.ttc-typing { display: inline-flex; gap: 4px; padding: 12px 14px; }
+.ttc-typing span { width: 6px; height: 6px; border-radius: 50%; background: #9ca3af; animation: ttc-dot 1s infinite ease-in-out; }
+.ttc-typing span:nth-child(2) { animation-delay: 0.15s; }
+.ttc-typing span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes ttc-dot { 0%, 80%, 100% { opacity: 0.3; } 40% { opacity: 1; } }
+
+.ttc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--ap-soft-border, #c9d8ff);
+  border-radius: 12px;
+  background: #fff;
+}
+.ttc-card dl { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+.ttc-card dl div { display: grid; grid-template-columns: 42% 1fr; gap: 6px; font-size: 13px; }
+.ttc-card dt { color: #6b7280; font-weight: 400; }
+.ttc-card dd { margin: 0; font-weight: 600; }
+.ttc-card small { color: #6b7280; font-size: 12px; }
+.ttc-card-actions { display: flex; align-items: center; gap: 10px; }
+.ttc-warn { border-color: #fca5a5; background: #fef2f2; color: #991b1b; font-size: 13px; }
+.ttc-primary { padding: 8px 14px; border: 0; border-radius: 8px; background: var(--ttc-primary); color: #fff; font-weight: 600; }
+.ttc-link { padding: 0; border: 0; background: none; color: var(--ttc-primary); text-decoration: underline; }
+.ttc-chip { align-self: center; padding: 6px 12px; border-radius: 999px; background: #ecfdf5; color: #047857; font-size: 13px; }
+
+.ttc-error { padding: 8px 14px; background: #fef2f2; color: #b91c1c; font-size: 13px; }
+
+.ttc-input { display: flex; align-items: flex-end; gap: 8px; padding: 10px; border-top: 1px solid #e5e7eb; background: #fff; }
+.ttc-input textarea {
+  flex: 1;
+  max-height: 120px;
+  min-height: 40px;
+  padding: 9px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 16px; /* no iOS zoom */
+  resize: none;
+  outline: none;
+}
+.ttc-input textarea:focus { border-color: var(--ttc-primary); }
+.ttc-input button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ttc-primary);
+  color: #fff;
+}
