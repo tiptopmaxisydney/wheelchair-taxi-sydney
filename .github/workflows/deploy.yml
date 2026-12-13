@@ -39,10 +39,12 @@ jobs:
           if [ "$BRANCH" = "staging" ]; then
             APP_DIR=/var/www/stag/wheelchair-taxi-sydney
             PM2_NAME=wheelchair-taxi-sydney-stag
+            SITE_HOST=   # no page check on staging
             export PATH=/root/.nvm/versions/node/v20.20.2/bin:$PATH   # same Node the staging processes run on
           elif [ "$BRANCH" = "main" ]; then
             APP_DIR=/var/www/wheelchair-taxi-sydney
             PM2_NAME=newwheelchairtaxisydney
+            SITE_HOST=wheelchairtaxisydney.com.au
             # Load nvm if Node was installed with it (non-interactive shells skip .bashrc)
             export NVM_DIR="$HOME/.nvm"; [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
             export PATH=/root/.nvm/versions/node/v20.20.2/bin:$PATH   # same Node the PM2 process runs on
@@ -52,21 +54,70 @@ jobs:
           echo "Deploying $BRANCH to $APP_DIR ($PM2_NAME) with node $(node -v)"
 
           cd $APP_DIR
+          PREV_SHA=$(git rev-parse HEAD)
           git fetch origin $BRANCH
-          git checkout -f -B $BRANCH origin/$BRANCH   # .env / .env.local are untracked, so they are kept
 
-          npm ci
-          # Keep the live build so a failed build doesn't leave the running site broken
-          rm -rf .next.prev; [ -d .next ] && cp -a .next .next.prev
-          if ! npm run build; then
-            echo "Build failed - restoring previous build, live site left as is"
-            rm -rf .next; [ -d .next.prev ] && mv .next.prev .next
-            exit 1
+          # Install + build in a separate folder while the live site keeps running. Building in $APP_DIR
+          # deleted the CSS/JS files the running server still pointed to, so the site had no styling and no
+          # booking form until the build finished (about 10 minutes, seen 14 Dec 2026). A failed install
+          # or build now stops here with the live version untouched.
+          NEXT_DIR="$(dirname "$APP_DIR")/.$(basename "$APP_DIR")-next"
+          git worktree remove --force "$NEXT_DIR" 2>/dev/null || rm -rf "$NEXT_DIR"
+          git worktree prune
+          git worktree add --force --detach "$NEXT_DIR" origin/$BRANCH
+          for f in .env .env.*; do [ -f "$f" ] && cp -p "$f" "$NEXT_DIR/"; done   # NEXT_PUBLIC_* values are read at build time
+          (cd "$NEXT_DIR" && npm ci && npm run build)
+          rm -rf "$NEXT_DIR/.next/cache"   # build-time cache only, not needed to serve
+          # The build records its own folder path: point it at the live folder
+          { grep -rlIF "$NEXT_DIR" "$NEXT_DIR/.next" || true; } | xargs -r -d '\n' sed -i "s#$NEXT_DIR#$APP_DIR#g"
+          # Customers who already have the page open still ask for the previous version's CSS/JS: keep the
+          # last week of it (-n never overwrites a new file)
+          if [ -d .next/static ]; then
+            (cd .next/static && find . -type f -mtime -7 -print0 | xargs -0 -r cp -pn --parents -t "$NEXT_DIR/.next/static") || true
           fi
-          rm -rf .next.prev
+
+          # True when the home page and every CSS/JS file it uses load (asked through this server's nginx)
+          site_ok() {
+            local html f
+            html=$(curl -fsSk --max-time 20 --resolve "$SITE_HOST:443:127.0.0.1" "https://$SITE_HOST/") || return 1
+            for f in $(grep -oE '/_next/static/[^"\\ ?]+\.(css|js)' <<< "$html" | sort -u); do
+              curl -fsSk --max-time 20 --resolve "$SITE_HOST:443:127.0.0.1" -o /dev/null "https://$SITE_HOST$f" || return 1
+            done
+          }
+          # Only judge the new version if this check works for the version that is live now
+          CHECK=no; if [ -n "$SITE_HOST" ] && site_ok; then CHECK=yes; fi
+
+          # Swap the finished build in (a few renames, about a second), then reload straight away
+          git checkout -f -B $BRANCH origin/$BRANCH   # .env files are untracked, so they are kept
+          rm -rf node_modules.old .next.old .next.prev
+          [ -d node_modules ] && mv node_modules node_modules.old
+          [ -d .next ] && mv .next .next.old
+          mv "$NEXT_DIR/node_modules" node_modules
+          mv "$NEXT_DIR/.next" .next
+          # Resized images are slow to make again: carry them over
+          if [ -d .next.old/cache/images ]; then mkdir -p .next/cache; cp -a .next.old/cache/images .next/cache/images || true; fi
 
           pm2 reload $PM2_NAME --update-env
+
+          if [ "$CHECK" = yes ]; then
+            OK=no
+            for i in $(seq 1 12); do sleep 5; if site_ok; then OK=yes; break; fi; done
+            if [ "$OK" = no ] && [ -d .next.old ] && [ -d node_modules.old ]; then
+              echo "New version failed its check: putting the previous version back"
+              rm -rf .next node_modules
+              mv .next.old .next
+              mv node_modules.old node_modules
+              git checkout -f -B $BRANCH "$PREV_SHA"
+              pm2 reload $PM2_NAME --update-env
+              git worktree remove --force "$NEXT_DIR" 2>/dev/null || true
+              exit 1
+            fi
+          fi
           pm2 save
+
+          rm -rf node_modules.old .next.old
+          git worktree remove --force "$NEXT_DIR" 2>/dev/null || rm -rf "$NEXT_DIR"
+          git worktree prune
           DEPLOY_SCRIPT
           } > deploy.sh
 

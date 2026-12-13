@@ -333,9 +333,10 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
 
 
   const handleDateChange = (date: any) => {
-    if (date && form.getFieldValue("time")) {
-      form.setFieldValue("time", undefined);
-    }
+    // Keep the chosen time when the date changes; it is re-checked for the new date
+    // (and cleared with a message only if it is too soon).
+    const time = form.getFieldValue("time");
+    if (date && time) handleTimeChange(time);
 
     // The return leg can't start before the outbound leg — if the outbound
     // date moved past the already-selected return date, clear it so the
@@ -828,6 +829,8 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
                   size="large"
                   format="hh:mm A"
                   use12Hours={true}
+                  // Keep the time shown even if the customer taps away without pressing OK.
+                  needConfirm={false}
                   inputReadOnly
                   variant="borderless"
                   className="w-100 !p-0"
@@ -1035,6 +1038,8 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
                     size="large"
                     format="hh:mm A"
                     use12Hours={true}
+                    // Keep the time shown even if the customer taps away without pressing OK.
+                    needConfirm={false}
                     inputReadOnly
                     variant="borderless"
                     className="w-100 !p-0"
