@@ -215,6 +215,10 @@ const BookingWizard: React.FC<BookingWizardProps> = ({
   const handleNext = async () => {
     try {
       if (currentStep === 1) {
+        // The time picker saves its value a moment after it loses focus. Close it and wait, or a
+        // quick tap on Next says "Enter time" although a time is showing.
+        (document.activeElement as HTMLElement | null)?.blur?.();
+        await new Promise((resolve) => setTimeout(resolve, 150));
         const fields = [
           "pickup_address",
           "drop_address",
