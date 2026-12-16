@@ -15,13 +15,18 @@ const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
 // build too, so NODE_ENV alone doesn't catch it: drop browser events from local/LAN addresses.
 // (Browser only: on the server the request host can be the proxy's localhost.)
 const LOCAL_HOST = /^(localhost|0\.0\.0\.0|\[::1\]|127(\.\d+){3}|10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2}|[\w-]+\.local)$/i;
+// Only our own domain (and its subdomains) reports. Copies of the site on other domains
+// (scraper / mirror proxies, e.g. www.wheelchairtaxisydney-srp.com.au) load our real bundle and
+// send their fake-browser errors here.
+const OWN_HOST = /(^|\.)wheelchairtaxisydney\.com\.au$/i;
 // Search-engine crawlers and headless test browsers: their failures aren't customer problems.
 const BOT_UA = /bot\b|crawl|spider|slurp|lighthouse|headless|bingpreview|facebookexternalhit/i;
 
 function dropEvent(): boolean {
   if (typeof window === "undefined") return false;
   try {
-    return LOCAL_HOST.test(window.location.hostname) || BOT_UA.test(navigator.userAgent || "");
+    const host = window.location.hostname;
+    return LOCAL_HOST.test(host) || !OWN_HOST.test(host) || BOT_UA.test(navigator.userAgent || "");
   } catch {
     return false;
   }
