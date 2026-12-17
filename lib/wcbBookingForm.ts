@@ -709,11 +709,21 @@ export function attachBookingForm(form: HTMLFormElement, config: WCBConfig): () 
     const dropoffLat = (data.get("dropoffLat") as string) || "";
     const dropoffLng = (data.get("dropoffLng") as string) || "";
 
-    // The API has no fields for mobility device type, booking-for/carer/NDIS/recurring
-    // context, or a separate passenger name, so they're folded into notes rather than
-    // dropped. A real recurring-transport workflow needs an actual backend field/lead
+    // The mobility device is sent as the booking's wheelchair type (so Nexus shows it and doesn't
+    // ask again). The API has no fields for booking-for/carer/NDIS/recurring context or a separate
+    // passenger name, so those are folded into notes rather than dropped. A real recurring-transport workflow needs an actual backend field/lead
     // category in Nexus, not just a notes string - out of scope for this frontend.
     const mobilityDevice = (data.get("mobilityDevice") as string) || "";
+    // Dropdown text → Nexus wheelchair type key (check the larger ones first: "Large Powered" also says "Powered").
+    const wheelchairType = /mobility scooter/i.test(mobilityDevice)
+      ? "mobility_scooter"
+      : /large powered/i.test(mobilityDevice)
+        ? "large_powered_wheelchair"
+        : /powered/i.test(mobilityDevice)
+          ? "powered_wheelchair"
+          : /manual/i.test(mobilityDevice)
+            ? "manual_wheelchair"
+            : null;
     const passengerName = (data.get("passengerName") as string) || "";
     const driverInstructions = (data.get("driverInstructions") as string) || "";
     const bookingFor = (data.get("bookingFor") as string) || "";
@@ -767,6 +777,7 @@ export function attachBookingForm(form: HTMLFormElement, config: WCBConfig): () 
       handbags: 1,
       passenger: parseInt((data.get("passengers") as string) || "1", 10),
       no_of_wheelchair: parseInt((data.get("wheelchairs") as string) || "1", 10),
+      wheelchair_type: wheelchairType,
       no_of_childseat: 0,
       no_of_childcapsule: 0,
       include_airport_toll: false,

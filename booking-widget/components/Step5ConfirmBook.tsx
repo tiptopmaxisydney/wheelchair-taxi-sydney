@@ -1,5 +1,6 @@
 "use client";
 
+import { wheelchairSizeText, wheelchairTypeLabel } from "@/booking-widget/utils/wheelchairTypes";
 import { luggageSummary } from "@/booking-widget/utils/luggage";
 import { IVehicleDetails } from "@/booking-widget/interfaces/createBooking";
 import { computeFare } from "@/booking-widget/utils/fare";
@@ -136,6 +137,12 @@ const Step5ConfirmBook: React.FC<Step5ConfirmBookProps> = ({
           {childSeatCount > 0 && <SummaryRow label="Child seats" value={childSeatCount} />}
             {childCapsuleCount > 0 && <SummaryRow label="Baby capsules" value={childCapsuleCount} />}
           {wheelchairCount > 0 && <SummaryRow label="Wheelchairs" value={wheelchairCount} />}
+          {wheelchairCount > 0 && passenger?.wheelchair_type && (
+            <SummaryRow
+              label="Wheelchair type"
+              value={[wheelchairTypeLabel(passenger.wheelchair_type), wheelchairSizeText(passenger.wheelchair_details)].filter(Boolean).join(" · ")}
+            />
+          )}
           {pramCount > 0 && <SummaryRow label="Prams/Strollers" value={pramCount} />}
 
           {isAirportPickupBooking && (

@@ -1,5 +1,6 @@
 "use client";
 
+import { WHEELCHAIR_TYPE_REQUIRED_MESSAGE, wheelchairRequestFields } from "@/booking-widget/utils/wheelchairTypes";
 import { useCallback, useContext, useEffect, useMemo, useState, useRef } from "react";
 import { Form, FormInstance, message } from "antd";
 import { IVehicleDetails, IVehicleTypeOptions } from "@/booking-widget/interfaces/createBooking";
@@ -119,6 +120,7 @@ const BookingWizard: React.FC<BookingWizardProps> = ({
   // Next Step pressed on step 2 with luggage not answered (highlights the counters in red).
   const [luggageError, setLuggageError] = useState(false);
   const [specialError, setSpecialError] = useState(false);
+  const [wheelchairTypeError, setWheelchairTypeError] = useState(false);
   // Book Now pressed without ticking the terms consent: highlight it instead of disabling the button.
   const [consentError, setConsentError] = useState(false);
 
@@ -259,6 +261,16 @@ const BookingWizard: React.FC<BookingWizardProps> = ({
           document.getElementById(!luggageOk ? "luggage-section" : "special-section")?.scrollIntoView({ behavior: "smooth", block: "center" });
           return;
         }
+        // Wheelchairs need their type (same as Nexus), so the booking arrives ready for dispatch.
+        const chairsChosen = !step2Values.no_special && Number(step2Values.no_of_wheelchair) > 0;
+        const typeMissing = chairsChosen && !step2Values.wheelchair_type;
+        setWheelchairTypeError(typeMissing);
+        if (typeMissing) {
+          track("validation_failed", { step: 2, fields: ["wheelchair_type"] });
+          message.error(WHEELCHAIR_TYPE_REQUIRED_MESSAGE);
+          document.getElementById("wheelchair-type-section")?.scrollIntoView({ behavior: "smooth", block: "center" });
+          return;
+        }
         track("extras_selected", { vehicle_type: vehicleInfo?.vehicle_name || undefined });
       } else if (currentStep === 3) {
         await form2.validateFields(["name", "phone", "email", "country_code"]);
@@ -287,9 +299,12 @@ const BookingWizard: React.FC<BookingWizardProps> = ({
     form2
       .validateFields()
       .then((values) => {
-        const { no_luggage, no_special, ...details } = values as any;
+        const { no_luggage, no_special, wheelchair_type, wheelchair_details, ...details } = values as any;
+        const chairs = no_special ? 0 : details.no_of_wheelchair ?? 0;
         onSetDetailsData({
           ...details,
+          // Only sent with wheelchairs (empty values would block the booking from submitting).
+          ...wheelchairRequestFields({ wheelchair_type, wheelchair_details }, chairs),
           // Options this vehicle doesn't offer (never asked) go as 0; asked ones were answered on step 2.
           no_of_childseat: no_special ? 0 : details.no_of_childseat ?? 0,
           no_of_childcapsule: no_special ? 0 : details.no_of_childcapsule ?? 0,
@@ -393,6 +408,8 @@ const BookingWizard: React.FC<BookingWizardProps> = ({
             isReturnTrip={isReturnTrip}
             luggageError={luggageError}
             specialError={specialError}
+            wheelchairTypeError={wheelchairTypeError}
+            onWheelchairTypePicked={() => setWheelchairTypeError(false)}
           />
         </div>
 
