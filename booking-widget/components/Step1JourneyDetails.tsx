@@ -5,7 +5,7 @@ import ClockIcon from "@/booking-widget/components/icons/ClockIcon";
 import PinIcon from "@/booking-widget/components/icons/PinIcon";
 import RadioIcon from "@/booking-widget/components/icons/RadioIcon";
 import SwapIcon from "@/booking-widget/components/icons/SwapIcon";
-import { DatePicker, Form, Select, TimePicker, Input, Radio } from "antd";
+import { Button, DatePicker, Form, Select, TimePicker, Input, Radio } from "antd";
 import { useState, useEffect, useCallback, useContext, useRef } from "react";
 import { IVehicleTypeOptions } from "@/booking-widget/interfaces/createBooking";
 import { disabledPreviousDate, loadGoogleMapScript } from "@/booking-widget/utils/CommonFunctions";
@@ -45,6 +45,17 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
 }) => {
   const searchParams = useSearchParams();
   const [stops, setStops] = useState<Stop[]>([]);
+  // Time pickers keep needConfirm={false} (a picked time sticks even if the customer taps away),
+  // so they are opened/closed here to give them our own OK button that just closes the picker.
+  const [timeOpen, setTimeOpen] = useState(false);
+  const [returnTimeOpen, setReturnTimeOpen] = useState(false);
+  // One footer row: "Now" (sets the current time) on the left, OK (closes the picker) on the right.
+  const timeOkFooter = (close: () => void, onNow: (t: dayjs.Dayjs) => void) => () => (
+    <div className="flex items-center justify-between py-1">
+      <button type="button" className="cursor-pointer border-0 bg-transparent p-0 text-[#1677ff]" onClick={() => { onNow(dayjs()); close(); }}>Now</button>
+      <Button type="primary" size="small" onClick={close}>OK</Button>
+    </div>
+  );
   const [updatedStops, setUpdatedStops] = useState<Stop[]>([]);
   const { Toast } = useContext(GlobalContext)
   const [pickupLatLng, setPickupLatLng] = useState<{
@@ -831,6 +842,10 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
                   use12Hours={true}
                   // Keep the time shown even if the customer taps away without pressing OK.
                   needConfirm={false}
+                  open={timeOpen}
+                  onOpenChange={setTimeOpen}
+                  showNow={false}
+                  renderExtraFooter={timeOkFooter(() => setTimeOpen(false), (t) => { form.setFieldValue("time", t); handleTimeChange(t); })}
                   inputReadOnly
                   variant="borderless"
                   className="w-100 !p-0"
@@ -1040,6 +1055,10 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
                     use12Hours={true}
                     // Keep the time shown even if the customer taps away without pressing OK.
                     needConfirm={false}
+                    open={returnTimeOpen}
+                    onOpenChange={setReturnTimeOpen}
+                    showNow={false}
+                    renderExtraFooter={timeOkFooter(() => setReturnTimeOpen(false), (t) => { form.setFieldValue("return_time", t); handleReturnTimeChange(t); })}
                     inputReadOnly
                     variant="borderless"
                     className="w-100 !p-0"
