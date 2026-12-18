@@ -17,7 +17,8 @@ import AddressAutocomplete, { AddressSelection } from "@/booking-widget/componen
 import dayjs from "dayjs";
 import { useSearchParams } from "next/navigation";
 import { GlobalContext } from "@/booking-widget/context/Provider";
-import henceforthApi, { center } from "@/booking-widget/utils/api";
+import henceforthApi from "@/booking-widget/utils/api";
+import { pickupTimeError, useMinAdvance } from "@/booking-widget/utils/minAdvance";
 import { oppositeTransferPoint } from "@/booking-widget/utils/returnFlight";
 
 const { Option } = Select;
@@ -152,7 +153,6 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
     setPickupLatLng({ lat: selected.lat, lng: selected.lng });
     form.setFieldValue("pickup_address", selected.address);
     markPicked("pickup_address", selected.address);
-    form.setFieldValue("time", null);
   };
 
   // Return airport pickup: the airport's arrivals pickup point becomes the return pickup location.
@@ -301,7 +301,6 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
       setPickupLatLng({ lat: Number(lat), lng: Number(lng) });
       form.setFieldValue("pickup_address", address);
       markPicked("pickup_address", address);
-      form.setFieldValue("time", null);
     }
 
     if (field === "destination") {
@@ -344,8 +343,7 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
 
 
   const handleDateChange = (date: any) => {
-    // Keep the chosen time when the date changes; it is re-checked for the new date
-    // (and cleared with a message only if it is too soon).
+    // Keep the chosen time when the date changes; the time field re-checks itself (dependencies).
     const time = form.getFieldValue("time");
     if (date && time) handleTimeChange(time);
 
@@ -359,41 +357,13 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
     }
   };
 
-  const [distance, setDistance] = useState<any>()
-  const calculateTotalDistance = async (center: { lat: number; lng: number }, pickup: { lat: number; lng: number } | null) => {
-    if (!pickup) return 0;
-    if (typeof google === "undefined" || !google.maps) return 0;
-
-    const service = new google.maps.DistanceMatrixService();
-    try {
-      const origin = new google.maps.LatLng(center.lat, center.lng);
-      const destination = new google.maps.LatLng(pickup.lat, pickup.lng);
-
-      const response = await service.getDistanceMatrix({
-        origins: [origin],
-        destinations: [destination],
-        travelMode: google.maps.TravelMode.DRIVING,
-      });
-
-      if (response.rows[0]?.elements[0]?.distance) {
-        const dist = response.rows[0].elements[0].distance.value / 1000;
-        setDistance(dist)
-      }
-
-      return 0;
-    } catch (error) {
-      console.error('Error calculating distance:', error);
-      return 0;
-    }
-  };
-
-
+  // Load Google Maps as soon as there's a pickup (link, airport list or saved address): the booking
+  // form measures the trip with it, and address search only loads it once someone types.
   useEffect(() => {
-    if (center && pickupLatLng) {
-      loadGoogleMapScript(() => calculateTotalDistance(center, pickupLatLng));
-    }
-  }, [center, pickupLatLng])
+    if (pickupLatLng) loadGoogleMapScript(() => {});
+  }, [pickupLatLng]);
 
+  const minAdvance = useMinAdvance();
 
   const handleTimeChange = (time: any) => {
     if (time && form.getFieldValue("date")) {
@@ -401,43 +371,6 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
       const date = form.getFieldValue("date");
 
       const combinedDate = dayjs(date).set("hour", dayjs(time)?.hour()).set("minute", dayjs(time)?.minute());
-
-      const currentTime = dayjs();
-
-      if (dayjs(date).isSame(currentTime, 'day')) {
-        const diffInMinutes = currentTime.diff(time, 'minute');
-        if (combinedDate.isBefore(currentTime)) {
-          form.setFieldValue("time", null);
-          return Toast.warning("Selected time cannot be in the past for the current date.");
-        }
-
-        let bookingTime: any
-
-        if (distance == null) {
-          bookingTime = 30
-        }
-        if (distance < 10) {
-          bookingTime = 0
-        }
-        if (distance < 20 && distance > 10) {
-          bookingTime = 30
-        }
-        if (distance < 40 && distance > 20) {
-          bookingTime = 60
-
-        }
-        if (distance < 60 && distance > 40) {
-          bookingTime = 120
-        }
-        if (distance > 60) {
-          bookingTime = 120
-        }
-
-        if (Math.abs(diffInMinutes) < bookingTime) {
-          form.setFieldValue("time", null);
-          return Toast.warning(`Please select a time at least ${bookingTime} minutes from the current time.`);
-        }
-      }
 
       setPrimaryDate(combinedDate.valueOf());
 
@@ -558,7 +491,6 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
     setPickupLatLng(newPickupLatLng);
     setDropLatLng(newDropLatLng);
     setDropAddress(currentPickupAddress || "");
-    form.setFieldValue("time", null);
   };
 
   return (
@@ -834,7 +766,16 @@ const Step1JourneyDetails: React.FC<Step1JourneyDetailsProps> = ({
                 name="time"
                 className="w-100 mb-0 flex-1"
                 noStyle
-                rules={[{ required: true, message: "Enter time" }]}
+                dependencies={["date"]}
+                rules={[
+                  { required: true, message: "Enter time" },
+                  {
+                    validator: (_, time) => {
+                      const error = pickupTimeError(form.getFieldValue("date"), time, minAdvance);
+                      return error ? Promise.reject(new Error(error)) : Promise.resolve();
+                    },
+                  },
+                ]}
               >
                 <TimePicker
                   size="large"

@@ -51,6 +51,7 @@ const requests = {
 };
 
 const createBooking = {
+  getFormConfig: () => requests.get("booking/form-config"),
   getVehiclesTypesListing: () => requests.get("vehicle/active/vehicles"),
   // 30 s to start answering, 45 s overall: a hung request now fails (and shows the recovery panel)
   // instead of spinning forever.
