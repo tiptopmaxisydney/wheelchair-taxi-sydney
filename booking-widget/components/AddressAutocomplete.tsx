@@ -55,16 +55,30 @@ function debounce<T extends (...args: any[]) => void>(fn: T, wait: number) {
   };
 }
 
-// Small "S" / "G" pill next to each suggestion so it's clear which source it came from.
-function renderOptionLabel(text: string, source: "local" | "google") {
+// Suggestion row: bold place / street on the first line, the rest of the address (suburb, state,
+// postcode) under it. Both wrap — nothing is cut off with "...", so the customer can check it.
+function splitAddress(text: string, main?: string, secondary?: string) {
+  if (main) return { title: main, detail: secondary || "" };
+  const cut = text.indexOf(",");
+  return cut > 0 ? { title: text.slice(0, cut).trim(), detail: text.slice(cut + 1).trim() } : { title: text, detail: "" };
+}
+
+function renderOptionLabel(text: string, source: "local" | "google", main?: string, secondary?: string) {
+  const { title, detail } = splitAddress(text, main, secondary);
   return (
-    <div className="flex items-center justify-between gap-2">
-      <span className="truncate">{text}</span>
+    <div className="flex items-start gap-2.5 py-0.5" title={text}>
+      <svg viewBox="0 0 24 24" aria-hidden="true" className="mt-[3px] h-4 w-4 shrink-0 fill-amber-500">
+        <path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z" />
+      </svg>
+      <div className="min-w-0 flex-1">
+        <div className="whitespace-normal break-words text-[14px] font-semibold leading-snug text-slate-900">{title}</div>
+        {detail && <div className="whitespace-normal break-words text-[12.5px] leading-snug text-slate-500">{detail}</div>}
+      </div>
       <span
         className={
           source === "local"
-            ? "shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700"
-            : "shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700"
+            ? "mt-0.5 shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700"
+            : "mt-0.5 shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700"
         }
       >
         {source === "local" ? "S" : "G"}
@@ -101,6 +115,29 @@ const AddressAutocomplete: React.FC<AddressAutocompleteProps & { biasField?: "pi
   biasField = "other",
 }) => {
   const [options, setOptions] = useState<AddressOption[]>([]);
+  // The dropdown spans the visible field (the bordered box around the icon, input and "+ Stop"),
+  // not just the narrow input inside it, and never runs off a small phone screen.
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [popup, setPopup] = useState<{ width: number; dx: number } | null>(null);
+  const measurePopup = () => {
+    const el = boxRef.current;
+    if (!el || typeof window === "undefined") return;
+    let field: HTMLElement = el;
+    let node = el.parentElement;
+    for (let n = 0; node && n < 4; n++, node = node.parentElement) {
+      const cs = window.getComputedStyle(node);
+      if (parseFloat(cs.borderTopWidth) > 0 || parseFloat(cs.borderBottomWidth) > 0) { field = node; break; }
+    }
+    const f = field.getBoundingClientRect();
+    const e = el.getBoundingClientRect();
+    const vw = document.documentElement.clientWidth || window.innerWidth;
+    const width = Math.round(Math.min(Math.max(f.width, e.width), vw - 16));
+    let left = f.left;
+    if (left + width > vw - 8) left = vw - 8 - width;
+    if (left < 8) left = 8;
+    const dx = Math.round(left - e.left);
+    setPopup((p) => (p && p.width === width && p.dx === dx ? p : { width, dx }));
+  };
   const fetchRef = useRef(0);
   const sessionTokenRef = useRef<google.maps.places.AutocompleteSessionToken | null>(null);
   const autocompleteServiceRef = useRef<google.maps.places.AutocompleteService | null>(null);
@@ -162,7 +199,7 @@ const AddressAutocomplete: React.FC<AddressAutocompleteProps & { biasField?: "pi
             resolve(
               predictions.map((p) => ({
                 value: p.description,
-                label: renderOptionLabel(p.description, "google"),
+                label: renderOptionLabel(p.description, "google", p.structured_formatting?.main_text, p.structured_formatting?.secondary_text),
                 source: "google" as const,
                 place_id: p.place_id,
               }))
@@ -267,19 +304,28 @@ const AddressAutocomplete: React.FC<AddressAutocompleteProps & { biasField?: "pi
   };
 
   return (
+    <div ref={boxRef} className="w-full min-w-0">
     <AutoComplete
       value={value}
       options={options}
       style={{ width: "100%" }}
+      popupMatchSelectWidth={popup?.width ?? true}
+      dropdownAlign={popup ? { offset: [popup.dx, 6] } : undefined}
+      listHeight={320}
+      virtual={false}
+      popupClassName="address-ac-popup !z-[1300] !rounded-xl !p-1 [&_.ant-select-item]:!rounded-lg [&_.ant-select-item]:!px-2.5 [&_.ant-select-item]:!py-2 [&_.ant-select-item-option-content]:!whitespace-normal [&_.ant-select-item-option-content]:!overflow-visible"
+      onDropdownVisibleChange={(open) => { if (open) measurePopup(); }}
       // Vertically centre the typed text in the field (it sat at the top, above the row's icon).
       className="[&_.ant-select-selection-search]:!flex [&_.ant-select-selection-search]:!items-center"
       disabled={disabled}
       onSearch={(text) => {
+        measurePopup();
         onChange?.(text);
         debouncedSearch(text);
       }}
       onSelect={(selected, option) => handleSelect(selected, option as AddressOption)}
       onFocus={() => {
+        measurePopup();
         ensureGoogleServices();
       }}
     >
@@ -289,8 +335,11 @@ const AddressAutocomplete: React.FC<AddressAutocompleteProps & { biasField?: "pi
         bordered={bordered}
         className={className}
         placeholder={placeholder}
+        // Long picked addresses are cut off in the one-line box: the full text shows on hover / long-press.
+        title={value || undefined}
       />
     </AutoComplete>
+    </div>
   );
 };
 
