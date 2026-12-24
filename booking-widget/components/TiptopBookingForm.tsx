@@ -20,6 +20,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import dayjs from "dayjs";
 import { getAttribution, getCurrentPage } from "@/booking-widget/utils/attribution";
 import { emitPricingStatus, errorCategory, PRICING_RETRY_EVENT, reportFailure, supportReference, track } from "@/booking-widget/utils/monitor";
+import { loadGoogleMapScript } from "@/booking-widget/utils/CommonFunctions";
 import { RETURN_FLIGHT_FORM_FIELDS, returnFlightPayload } from "@/booking-widget/utils/returnFlight";
 
 interface BookingFormProps {
@@ -447,6 +448,12 @@ export default function TiptopBookingForm() {
   }, [isPricingEnabled]);
 
   const calculateTotalDistance = async (pickup: { lat: number; lng: number }, dropoff: { lat: number; lng: number }) => {
+    // The address can be picked before Google Maps has finished loading (or Maps can be blocked).
+    // The timeout covers a Maps script that already failed: it never calls back.
+    await new Promise<void>((resolve) => { loadGoogleMapScript(resolve); setTimeout(resolve, 15000); });
+    const maps = (window as any).google?.maps;
+    if (!maps?.DistanceMatrixService) await maps?.importLibrary?.("routes").catch(() => null);
+    if (!maps?.DistanceMatrixService) return 0;
     const service = new google.maps.DistanceMatrixService();
 
     try {
@@ -476,13 +483,15 @@ export default function TiptopBookingForm() {
   const [durationMins, setDurationMins] = useState<number>(0);
 
   useEffect(() => {
+    let cancelled = false;
     const calculateDistance = async () => {
       if (bookingFormData?.pickupLatLng && bookingFormData?.dropLatLng) {
         const dist = await calculateTotalDistance(bookingFormData.pickupLatLng, bookingFormData.dropLatLng);
-        setDistance(dist);
+        if (!cancelled) setDistance(dist);
       }
     };
     calculateDistance();
+    return () => { cancelled = true; };
   }, [bookingFormData?.pickupLatLng, bookingFormData?.dropLatLng]);
 
   return (

@@ -3,6 +3,16 @@ import { withSentryConfig } from "@sentry/nextjs/config";
 
 const nextConfig: NextConfig = {
   trailingSlash: true,
+  // Fallback route to the booking API for customers whose network blocks port 3000
+  // (see booking-widget/utils/apiFallback.ts). Only the public booking endpoints.
+  async rewrites() {
+    const api = process.env.NEXT_PUBLIC_API_ROOT;
+    if (!api || !/^https?:\/\//.test(api)) return [];
+    return ["booking", "vehicle", "saved-address", "coupon"].map((area) => ({
+      source: `/tt-api/${area}/:path*`,
+      destination: `${api.replace(/\/?$/, "/")}${area}/:path*`,
+    }));
+  },
   // superagent (used by booking-widget/utils/api.ts, ported from tiptopnextjs) pulls in
   // formidable for its Node build, which uses a dynamic require() Turbopack can't bundle
   // for the "use client" component's SSR pass. Treat it as an external runtime require.

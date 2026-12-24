@@ -4,6 +4,7 @@
 // contentPages, homepage, Payment, Common, verify, token/setToken) is unused by the
 // booking wizard, which is a guest checkout with no login.
 import _superagent from "superagent";
+import { withApiFallback } from "./apiFallback";
 const SuperagentPromise = require("superagent-promise");
 const superagent = SuperagentPromise(_superagent, global.Promise);
 
@@ -43,11 +44,12 @@ const tokenPlugin = (req: any) => {
 };
 
 const requests = {
-  get: (url: string) => superagent.get(`${API_ROOT}${url}`).use(tokenPlugin).then(responseBody),
-  post: (url: string, body: any) =>
-    superagent.post(`${API_ROOT}${url}`, body).use(tokenPlugin).then(responseBody),
+  get: (url: string) =>
+    withApiFallback(API_ROOT, url, (u) => superagent.get(u).use(tokenPlugin).then(responseBody)) as Promise<any>,
+  post: (url: string, body: any, opts?: { retry?: boolean }) =>
+    withApiFallback(API_ROOT, url, (u) => superagent.post(u, body).use(tokenPlugin).then(responseBody), opts) as Promise<any>,
   patch: (url: string, body: any) =>
-    superagent.patch(`${API_ROOT}${url}`, body).use(tokenPlugin).then(responseBody),
+    withApiFallback(API_ROOT, url, (u) => superagent.patch(u, body).use(tokenPlugin).then(responseBody)) as Promise<any>,
 };
 
 const createBooking = {
@@ -56,8 +58,9 @@ const createBooking = {
   // 30 s to start answering, 45 s overall: a hung request now fails (and shows the recovery panel)
   // instead of spinning forever.
   getVehiclesPricing: (data: Object = {}) =>
-    superagent.post(`${API_ROOT}booking/web/vehicle/pricing`, data).use(tokenPlugin).timeout({ response: 30000, deadline: 45000 }).then(responseBody),
-  book: (data: Object = {}) => requests.post("booking/web/app", data),
+    withApiFallback(API_ROOT, "booking/web/vehicle/pricing", (u) =>
+      superagent.post(u, data).use(tokenPlugin).timeout({ response: 30000, deadline: 45000 }).then(responseBody)) as Promise<any>,
+  book: (data: Object = {}) => requests.post("booking/web/app", data, { retry: false }),
   getAirlines: () => requests.get("booking/web/airlines"),
   getAirports: () => requests.get("booking/web/airports"),
 };
