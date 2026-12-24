@@ -230,6 +230,33 @@
 .ttc-pay-payment_failed, .ttc-pay-paid_processing { border-left: 4px solid #dc2626; }
 .ttc-pay-payment_pending, .ttc-pay-quote_created { border-left: 4px solid var(--ttc-accent); }
 
+/* Instant quote card: fare first, contact details in the Book Now form */
+.ttc-instant-title { margin: -12px -12px 0; padding: 8px 12px; border-radius: 11px 11px 0 0; background: var(--ttc-soft); color: var(--ttc-primary); }
+.ttc-instant-fare { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-weight: 600; }
+.ttc-instant-fare b { font-size: 19px; white-space: nowrap; color: var(--ttc-dark); }
+.ttc-instant-trip { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.ttc-instant-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ttc-instant-actions button { flex: 1 1 130px; padding: 10px 12px; }
+.ttc-secondary { border: 1px solid var(--ttc-primary); border-radius: 8px; background: #fff; color: var(--ttc-primary); font-weight: 600; }
+.ttc-others summary { cursor: pointer; color: var(--ttc-primary); font-size: 13px; font-weight: 600; }
+.ttc-form { display: flex; flex-direction: column; gap: 10px; margin: 0; font-size: 13px; }
+.ttc-form .ttc-field input, .ttc-form .ttc-field select {
+  width: 100%;
+  min-height: 40px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #fff;
+  color: #1f2937;
+  font: inherit;
+  font-size: 16px; /* no iOS zoom */
+  font-weight: 400;
+}
+.ttc-form .ttc-field input:focus { border-color: var(--ttc-primary); outline: none; }
+.ttc-form .ttc-check input { width: auto; flex-shrink: 0; }
+.ttc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
 /* Chat on the right: the movable app QR card and the back-to-top button start on the left instead. */
 body:has(.ttc-root.ttc-right) .tt-app-float-qr:not(.is-moved) { right: auto; left: 16px; }
 body:has(.ttc-root.ttc-right) .tt-back-to-top { right: auto; left: 18px; }

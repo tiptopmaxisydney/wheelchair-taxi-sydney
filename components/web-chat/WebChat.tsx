@@ -4,9 +4,11 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 
 // Issue #26 + TipTop AI Booking Agent: AI website chat (same file on all 4 brand sites — only SITE
 // differs in the layout). Talks to the backend's public web-chat endpoints. The assistant answers
-// from approved knowledge and collects the trip details; the customer confirms the summary, sees live
-// fares from the Nexus fare system, accepts one and pays through a secure Stripe link — the booking is
-// confirmed only once the payment goes through. "Talk to a person" brings in staff (Nexus › Website
+// from approved knowledge and collects the trip details; as soon as they are complete the live fare from
+// the Nexus fare system shows on a card, before any contact details. "Book Now" takes the contact details
+// (then a secure Stripe link when online payment is on), "Email My Quote" sends the fare. With the fare
+// after contact details (Nexus › AI Training & Settings), the customer confirms a summary first.
+// "Talk to a person" brings in staff (Nexus › Website
 // Live Chat). A staff chat link opens with ?tt_chat=<token>. Position, quick actions and what the chat
 // may do come from Nexus › AI Booking Agent › Configuration.
 
@@ -24,14 +26,18 @@ type ChatState = {
   converted: boolean;
   quote: Quote | null;
   payment: Payment | null;
+  contact?: Partial<Contact>;
+  needs_flight?: boolean;
   config: Config;
   server_time: number;
   notice?: string;
 };
 type QuoteOption = { vehicle_id: string; name: string; total: number; one_way: number | null; return_trip: number | null; fits: boolean; problems: string[]; passengers: number | null; suitcases: number | null };
-type Quote = { options: QuoteOption[]; selected_vehicle_id: string | null; computed_at: string; fresh: boolean; distance_estimated: boolean };
+type Trip = { from: string; to: string; when: string; return_when: string; people: string };
+type Quote = { options: QuoteOption[]; selected_vehicle_id: string | null; computed_at: string; fresh: boolean; distance_estimated: boolean; approximate?: string[]; trip?: Trip };
+type Contact = { passenger_name: string; phone: string; email: string; flight_number: string; flight_arrival_date: string; flight_arrival_time: string };
 type Payment = { stage: string; label: string; pay_url: string | null; vehicle_name: string | null; total: number | null; delivery: string | null };
-type Config = { enabled: boolean; position: "left" | "right"; quick_actions: Array<{ key: string; label: string }>; live_quotes: boolean; online_payment: boolean; delivery_options: string[] };
+type Config = { enabled: boolean; position: "left" | "right"; quick_actions: Array<{ key: string; label: string }>; live_quotes: boolean; instant_quotes?: boolean; email_quote?: boolean; online_payment: boolean; delivery_options: string[] };
 
 const API = process.env.NEXT_PUBLIC_API_ROOT || "";
 const OPEN_POLL_MS = 4000;
@@ -54,6 +60,7 @@ const CANCEL_URL = "https://bookings.tiptopride.com.au/cancel_policy";
 const DELIVERY_LABEL: Record<string, string> = { email: "Email", sms: "Text message", chat: "Here in the chat" };
 // Shown at once while the server answers.
 const tempMessage = (text: string): Msg => { const at = Date.now(); return { id: `tmp-${at}`, from: "customer", text, name: null, at }; };
+const NO_CONTACT: Contact = { passenger_name: "", phone: "", email: "", flight_number: "", flight_arrival_date: "", flight_arrival_time: "" };
 const PENDING = ["quote_created", "payment_pending", "payment_failed", "paid_processing"];
 
 export default function WebChat({ site, brand, side = "right", offset }: { site: string; brand: string; side?: "left" | "right"; offset?: number }) {
@@ -63,6 +70,8 @@ export default function WebChat({ site, brand, side = "right", offset }: { site:
   const [delivery, setDelivery] = useState<string>("");
   const [terms, setTerms] = useState(false);
   const [cancelPolicy, setCancelPolicy] = useState(false);
+  const [panel, setPanel] = useState<null | "book" | "email">(null);
+  const [contact, setContact] = useState<Contact>(NO_CONTACT);
   const [open, setOpen] = useState(false);
   const [chat, setChat] = useState<ChatState | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
@@ -107,7 +116,7 @@ export default function WebChat({ site, brand, side = "right", offset }: { site:
     try { saved = localStorage.getItem(storeKey); } catch { /* ignore */ }
     const token = linkToken || saved;
     if (!token || !API) return;
-    call("start", { method: "POST", body: JSON.stringify({ site, token, page_url: window.location.href }) })
+    call("start", { method: "POST", body: JSON.stringify({ site, token, page_url: window.location.href, instant_ui: true }) })
       .then((s: ChatState) => {
         if (s.token !== token && !linkToken) return; // expired: start fresh when they open it
         apply(s, true);
@@ -136,11 +145,11 @@ export default function WebChat({ site, brand, side = "right", offset }: { site:
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
-  }, [messages.length, open, busy, chat?.ready_for_review, chat?.quote?.computed_at, chat?.payment?.stage]);
+  }, [messages.length, open, busy, chat?.ready_for_review, chat?.quote?.computed_at, chat?.payment?.stage, panel]);
 
   const ensureChat = async (): Promise<ChatState | null> => {
     if (chat) return chat;
-    const s: ChatState = await call("start", { method: "POST", body: JSON.stringify({ site, page_url: window.location.href }) });
+    const s: ChatState = await call("start", { method: "POST", body: JSON.stringify({ site, page_url: window.location.href, instant_ui: true }) });
     apply(s, true);
     return s;
   };
@@ -178,13 +187,30 @@ export default function WebChat({ site, brand, side = "right", offset }: { site:
     setMessages((m) => m.filter((x) => x.id !== temp.id));
   };
 
+  const openPanel = (p: "book" | "email") => {
+    setError(null);
+    // What they already told us is filled in; anything typed here stays.
+    setContact((c) => {
+      const next = { ...c };
+      for (const k of Object.keys(next) as Array<keyof Contact>) if (!next[k]) next[k] = chat?.contact?.[k] || "";
+      return next;
+    });
+    setPanel(p);
+  };
+
+  const emailQuote = () => run(async (token) => {
+    const s = await call(`${token}/email-quote`, { method: "POST", body: JSON.stringify({ email: contact.email.trim() }) });
+    if (s.notice) setError(s.notice); else setPanel(null);
+    return s;
+  });
+
   const accept = () => {
     const q = chat?.quote;
-    const chosen = vehicle || q?.selected_vehicle_id;
+    const chosen = instant ? chosenOption?.vehicle_id : vehicle || q?.selected_vehicle_id;
     if (!chosen) return setError("Please choose a vehicle.");
     if (!terms || !cancelPolicy) return setError("Please accept the terms and the cancellation policy.");
     return run(async (token) => {
-      const s = await call(`${token}/accept`, { method: "POST", body: JSON.stringify({ vehicle_id: chosen, delivery: delivery || config?.delivery_options?.[0] || "chat", accept_terms: terms, accept_cancellation: cancelPolicy }) });
+      const s = await call(`${token}/accept`, { method: "POST", body: JSON.stringify({ vehicle_id: chosen, delivery: delivery || config?.delivery_options?.[0] || "chat", accept_terms: terms, accept_cancellation: cancelPolicy, ...(instant ? { contact } : {}) }) });
       if (s.notice) setError(s.notice);
       return s;
     });
@@ -212,14 +238,19 @@ export default function WebChat({ site, brand, side = "right", offset }: { site:
   const position = config?.position || side;
   const quote = chat?.quote || null;
   const chosenId = vehicle || quote?.selected_vehicle_id || null;
-  const showQuote = !!chat && !!quote && chat.confirmed && !chat.converted && !payment;
+  // Instant: the fare shows before any contact details. Otherwise the customer confirms a summary first.
+  const instant = !!config?.instant_quotes;
+  const showInstant = instant && !!chat && !!quote?.trip && !chat.converted && !payment;
+  const showQuote = !instant && !!chat && !!quote && chat.confirmed && !chat.converted && !payment;
+  const chosenOption = quote?.options.find((o) => o.vehicle_id === chosenId && o.fits) || quote?.options.find((o) => o.vehicle_id === quote.selected_vehicle_id) || null;
+  const field = (k: keyof Contact) => ({ value: contact[k], onChange: (e: { target: { value: string } }) => setContact((c) => ({ ...c, [k]: e.target.value })) });
   const showQuick = !!config?.quick_actions?.length && !busy && !messages.some((m) => m.from === "customer") && status !== "waiting" && status !== "agent";
   const deliveryOptions = config?.delivery_options?.length ? config.delivery_options : ["chat"];
   // The card shows once the details are complete, or as soon as the assistant asks the customer to
   // confirm — with anything still needed listed and Confirm disabled until it is complete.
   const lastAi = [...messages].reverse().find((m) => m.from === "ai" || m.from === "agent");
   const askedToConfirm = !!lastAi && /confirm details|summary (shown )?below/i.test(lastAi.text);
-  const showReview = !!chat && !chat.confirmed && !chat.converted && chat.summary.length > 0 && (chat.ready_for_review || askedToConfirm);
+  const showReview = !instant && !!chat && !chat.confirmed && !chat.converted && chat.summary.length > 0 && (chat.ready_for_review || askedToConfirm);
 
   return (
     config && !config.enabled && !chat ? null :
@@ -248,7 +279,7 @@ export default function WebChat({ site, brand, side = "right", offset }: { site:
             ))}
             {busy && <div className="ttc-msg ttc-ai ttc-typing" aria-label="Typing"><span /><span /><span /></div>}
 
-            {chat && !showReview && chat.problems.length > 0 && chat.missing.length === 0 && (
+            {chat && !instant && !showReview && chat.problems.length > 0 && chat.missing.length === 0 && (
               <div className="ttc-card ttc-warn">{chat.problems.map((p) => <p key={p}>{p}</p>)}</div>
             )}
 
@@ -279,7 +310,83 @@ export default function WebChat({ site, brand, side = "right", offset }: { site:
               </div>
             )}
 
-            {chat?.confirmed && !chat.converted && !quote && !payment && <div className="ttc-chip">✓ Details confirmed — {config?.live_quotes ? "getting your live fares…" : "our team is preparing your quote"}</div>}
+            {!instant && chat?.confirmed && !chat.converted && !quote && !payment && <div className="ttc-chip">✓ Details confirmed — {config?.live_quotes ? "getting your live fares…" : "our team is preparing your quote"}</div>}
+
+            {showInstant && chosenOption && (
+              <div className="ttc-card ttc-instant">
+                <strong className="ttc-instant-title">Instant Quote</strong>
+                <div className="ttc-instant-fare"><span>{chosenOption.name}</span><b>{money(chosenOption.total)} AUD</b></div>
+                <small>Live fare calculated by Nexus. Includes GST, tolls and levies.{quote!.approximate?.length ? " This is an estimate: we’ll confirm it with the exact address." : ""}</small>
+                <div className="ttc-instant-trip">
+                  <p><b>{quote!.trip!.from} → {quote!.trip!.to}</b></p>
+                  <p>{quote!.trip!.when}</p>
+                  {quote!.trip!.return_when && <p>Return: {quote!.trip!.return_when}{chosenOption.return_trip ? ` (${money(chosenOption.one_way)} + ${money(chosenOption.return_trip)})` : ""}</p>}
+                  <p>{quote!.trip!.people}</p>
+                </div>
+                {!quote!.fresh ? (
+                  <div className="ttc-warn ttc-need">
+                    <p>This fare is out of date.</p>
+                    <button type="button" className="ttc-link" disabled={busy} onClick={() => run((token) => call(`${token}/quote`, { method: "POST" }))}>Refresh fare</button>
+                  </div>
+                ) : (
+                  <>
+                    {quote!.options.some((o) => o.fits && o.vehicle_id !== chosenOption.vehicle_id) && (
+                      <details className="ttc-others">
+                        <summary>Other vehicles</summary>
+                        <div className="ttc-options" role="radiogroup" aria-label="Choose a vehicle">
+                          {quote!.options.filter((o) => o.fits).map((o) => (
+                            <label key={o.vehicle_id} className={`ttc-option${chosenOption.vehicle_id === o.vehicle_id ? " is-on" : ""}`}>
+                              <input type="radio" name="ttc-vehicle" checked={chosenOption.vehicle_id === o.vehicle_id} onChange={() => setVehicle(o.vehicle_id)} />
+                              <span className="ttc-option-name">{o.name}{o.passengers ? <small>Up to {o.passengers} passengers{o.suitcases != null ? `, ${o.suitcases} suitcases` : ""}</small> : null}</span>
+                              <span className="ttc-price">{money(o.total)}</span>
+                            </label>
+                          ))}
+                        </div>
+                      </details>
+                    )}
+                    {panel === null && (
+                      <div className="ttc-instant-actions">
+                        <button type="button" className="ttc-primary" disabled={busy} onClick={() => openPanel("book")}>Book Now</button>
+                        {config?.email_quote && <button type="button" className="ttc-secondary" disabled={busy} onClick={() => openPanel("email")}>Email My Quote</button>}
+                      </div>
+                    )}
+                    {panel === "email" && (
+                      <form className="ttc-form" onSubmit={(e) => { e.preventDefault(); emailQuote(); }}>
+                        <label className="ttc-field">Email address<input type="email" required autoComplete="email" maxLength={200} {...field("email")} /></label>
+                        <div className="ttc-card-actions"><button type="submit" className="ttc-primary" disabled={busy}>Send my quote</button><button type="button" className="ttc-link" onClick={() => setPanel(null)}>Back</button></div>
+                      </form>
+                    )}
+                    {panel === "book" && (
+                      <form className="ttc-form" onSubmit={(e) => { e.preventDefault(); accept(); }}>
+                        <label className="ttc-field">Passenger name<input type="text" required autoComplete="name" maxLength={120} {...field("passenger_name")} /></label>
+                        <label className="ttc-field">Mobile<input type="tel" required autoComplete="tel" maxLength={30} placeholder="0412 345 678 or +44…" {...field("phone")} /></label>
+                        <label className="ttc-field">Email<input type="email" required autoComplete="email" maxLength={200} {...field("email")} /></label>
+                        {chat!.needs_flight && (
+                          <>
+                            <label className="ttc-field">Flight number<input type="text" required maxLength={12} placeholder="QF12" {...field("flight_number")} /></label>
+                            <div className="ttc-two">
+                              <label className="ttc-field">Landing date<input type="date" required {...field("flight_arrival_date")} /></label>
+                              <label className="ttc-field">Landing time<input type="time" required {...field("flight_arrival_time")} /></label>
+                            </div>
+                          </>
+                        )}
+                        {config?.online_payment && (
+                          <label className="ttc-field">Send my payment link by
+                            <select value={delivery || deliveryOptions[0]} onChange={(e) => setDelivery(e.target.value)}>
+                              {deliveryOptions.map((d) => <option key={d} value={d}>{DELIVERY_LABEL[d] || d}</option>)}
+                            </select>
+                          </label>
+                        )}
+                        <label className="ttc-check"><input type="checkbox" required checked={terms} onChange={(e) => setTerms(e.target.checked)} /><span>I accept the <a href={TERMS_URL} target="_blank" rel="noopener noreferrer">terms and conditions</a></span></label>
+                        <label className="ttc-check"><input type="checkbox" required checked={cancelPolicy} onChange={(e) => setCancelPolicy(e.target.checked)} /><span>I accept the <a href={CANCEL_URL} target="_blank" rel="noopener noreferrer">cancellation policy</a></span></label>
+                        <div className="ttc-card-actions"><button type="submit" className="ttc-primary" disabled={busy}>{config?.online_payment && !quote!.approximate?.length ? "Continue to payment" : "Send booking request"}</button><button type="button" className="ttc-link" onClick={() => setPanel(null)}>Back</button></div>
+                        <small>{config?.online_payment ? "We never ask for card details in this chat. Payment is only through Stripe’s secure page." : "Our team confirms your booking and sends a secure payment link."}</small>
+                      </form>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
 
             {/* Phase 2: live fares from the Nexus fare system (never from the AI) */}
             {showQuote && (
