@@ -391,6 +391,11 @@ export default function TiptopBookingForm() {
         payload.date_time = combinedDate?.valueOf()
 
       }
+      // The return leg is charged at its own date (peak days such as Christmas), so quote it that way too.
+      if (payload.is_return_trip && watchForm?.return_date && watchForm?.return_time) {
+        const returnTime = dayjs(watchForm.return_time);
+        payload.return_scheduled_date = dayjs(watchForm.return_date).set("hour", returnTime.hour()).set("minute", returnTime.minute()).valueOf();
+      }
       if (country == "in") {
         if (((bookingFormData?.pickupLatLng?.lat === MohaliAirportAddress.lat) && (bookingFormData?.pickupLatLng?.lng === MohaliAirportAddress.lng))) {
           payload.include_airport_toll = true
@@ -415,7 +420,8 @@ export default function TiptopBookingForm() {
     bookingFormData?.return_drop_long,
     bookingFormData?.return_stops,
     moreDetailsData?.filter,
-    watchForm?.date, watchForm?.time
+    watchForm?.date, watchForm?.time,
+    watchForm?.return_date, watchForm?.return_time
   ]);
 
   const handleSetDetailsData = (v: any) => {
