@@ -11,6 +11,7 @@ import Faq from "@/components/home/Faq";
 import AppSection from "@/components/home/AppSection";
 import FinalCta from "@/components/home/FinalCta";
 import GoogleReview from "@/components/GoogleReview";
+import ChristmasBanner from "@/components/ChristmasBanner";
 import JsonLd from "@/components/JsonLd";
 import { webPageJsonLd, faqPageJsonLd } from "@/lib/jsonld";
 import {
@@ -23,6 +24,9 @@ import {
 } from "@/lib/homeData";
 import { siteConfig } from "@/lib/siteConfig";
 
+// The Christmas banner is date-based, so the page has to be re-made without a deploy.
+export const revalidate = 300;
+
 export const metadata: Metadata = {
   title: "Accessible Wheelchair Transport Sydney | Wheelchair Taxi Sydney",
   description: siteConfig.description,
@@ -34,6 +38,7 @@ export default function Home() {
       <JsonLd data={webPageJsonLd({ url: `${siteConfig.url}/`, name: metadata.title as string, description: metadata.description as string })} />
       <JsonLd data={faqPageJsonLd(faqColumns.flat())} />
 
+      <ChristmasBanner />
       <Hero />
       <AboutSection />
 

@@ -5,6 +5,7 @@ import RelatedLinks from "./RelatedLinks";
 import ServiceAreas from "@/components/home/ServiceAreas";
 import Faq from "@/components/home/Faq";
 import FinalCta from "@/components/home/FinalCta";
+import ChristmasBanner from "@/components/ChristmasBanner";
 import JsonLd from "@/components/JsonLd";
 import { webPageJsonLd, breadcrumbJsonLd, faqPageJsonLd, serviceJsonLd } from "@/lib/jsonld";
 import { siteConfig } from "@/lib/siteConfig";
@@ -21,6 +22,8 @@ export default function ServicePageTemplate({ page }: { page: ServicePage }) {
       {page.faq.length > 0 && <JsonLd data={faqPageJsonLd(page.faq)} />}
 
       <ServiceHero eyebrow={page.eyebrow} title={page.h1} description={page.heroDescription} breadcrumbLabel={page.navLabel} />
+
+      <ChristmasBanner />
 
       <SplitSection
         eyebrow={page.eyebrow}

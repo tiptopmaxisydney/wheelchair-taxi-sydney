@@ -1725,3 +1725,10 @@ body.tt-booking-in-view .wt-sticky-cta {
 .fw-bold {
   font-weight: 700 !important;
 }
+
+/* Christmas banner (components/ChristmasBanner.tsx) */
+.wt-xmas { background: #0f3d2e; color: #fff; padding: 18px 0; text-align: center; }
+.wt-xmas h2 { color: #fff; margin: 0 0 6px; font-size: 1.35rem; }
+.wt-xmas p { margin: 0 auto 12px; max-width: 820px; color: #fff; }
+.wt-xmas p a { color: #fff; font-weight: 700; text-decoration: underline; }
+.wt-xmas-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
