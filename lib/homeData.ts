@@ -229,5 +229,6 @@ export const footerLinks = [
   { label: "About Us", href: "/aboutus/" },
   { label: "Contact Us", href: "/contact-us/" },
   { label: "Blog", href: "/blog/" },
+  { label: "Sydney Events", href: "/events/" },
   { label: "Privacy Policy", href: "/privacy-policy/" },
 ];
