@@ -3,10 +3,11 @@ import { siteConfig } from "@/lib/siteConfig";
 import { getServicePages } from "@/lib/servicePages";
 import { getBlogPosts } from "@/lib/blogPosts";
 import { CHRISTMAS_UPDATED } from "@/lib/christmas";
+import { getEventPages, isEventIndexable, isUpcoming } from "@/lib/events";
 import { isIndexable, isIndexableByStatus } from "@/lib/seo";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [servicePages, blogPosts] = await Promise.all([getServicePages(), getBlogPosts()]);
+  const [servicePages, blogPosts, eventPages] = await Promise.all([getServicePages(), getBlogPosts(), getEventPages()]);
   const staticPages: MetadataRoute.Sitemap = [
     { url: `${siteConfig.url}/`, changeFrequency: "weekly", priority: 1 },
     { url: `${siteConfig.url}/aboutus/`, changeFrequency: "monthly", priority: 0.7 },
@@ -35,5 +36,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.5,
     }));
 
-  return [...staticPages, ...services, ...posts];
+  const events: MetadataRoute.Sitemap = [
+    ...(eventPages.some((e) => isUpcoming(e)) ? [{ url: `${siteConfig.url}/events/`, changeFrequency: "weekly" as const, priority: 0.7 }] : []),
+    ...eventPages.filter((e) => isEventIndexable(e)).map((e) => ({
+      url: `${siteConfig.url}/events/${e.slug}/`,
+      ...(e.updatedAt ? { lastModified: new Date(e.updatedAt) } : {}),
+      changeFrequency: "weekly" as const,
+      priority: 0.7,
+    })),
+  ];
+
+  return [...staticPages, ...services, ...posts, ...events];
 }

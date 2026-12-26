@@ -11,8 +11,12 @@ export async function POST(request: NextRequest) {
 
   revalidateTag("pages", "max");
   revalidateTag("blog-posts", "max");
+  // Expired straight away (not "max"): a cancelled or withdrawn event must not be served even once more.
+  revalidateTag("event-pages", { expire: 0 });
   revalidatePath("/");
   revalidatePath("/blog");
+  revalidatePath("/events");
+  revalidatePath("/sitemap.xml");
 
   const slug = request.nextUrl.searchParams.get("slug");
   if (slug) revalidatePath(`/${slug}`);
