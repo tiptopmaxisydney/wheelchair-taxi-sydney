@@ -12,7 +12,7 @@ export const siteConfig = {
   phoneIntl: "+61296699390",
   phoneIntlDisplay: "+61 2 9669 9390",
   email: "bookings@wheelchairtaxisydney.com.au",
-  whatsapp: "https://wa.me/+61410025786",
+  whatsapp: "https://wa.me/+61457776881",
   googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ?? "",
   googleAdsId: process.env.NEXT_PUBLIC_GOOGLE_ADS_ID ?? "",
   social: {

@@ -92,7 +92,7 @@ export default function ContactForm({ services, title }: ContactFormProps) {
                   <a href={`tel:${siteConfig.phoneIntl}`}>{siteConfig.phoneIntlDisplay}</a> (international). You can
                   also text or WhatsApp us on{" "}
                   <a href={siteConfig.whatsapp} target="_blank" rel="noreferrer">
-                    +61 410 025 786
+                    +61 457 776 881
                   </a>{" "}
                   or email <a href={`mailto:${siteConfig.email}`}>{siteConfig.email}</a>.
                 </p>
