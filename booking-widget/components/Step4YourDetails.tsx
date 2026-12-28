@@ -155,7 +155,7 @@ const Step4YourDetails: React.FC<Step4YourDetailsProps> = ({ form }) => {
       <Form.Item name="whatsapp_consent" valuePropName="checked" initialValue={false} className="mb-0 mt-3">
         <Checkbox className="text-sm text-slate-600">
           I agree to receive booking updates and a feedback request on WhatsApp from Accessible Wheelchair
-          Transport Sydney (+61 410 025 786).
+          Transport Sydney (+61 457 776 881).
         </Checkbox>
       </Form.Item>
     </div>
