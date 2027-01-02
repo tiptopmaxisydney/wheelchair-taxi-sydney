@@ -6,6 +6,9 @@ const PROXY_ROOT = "/tt-api/";
 // Must match the rewrites in next.config.
 const PROXIED = /^(booking|vehicle|saved-address|coupon)\//;
 
+// A phone that drops its connection for a moment fails both routes at once, so wait and ask once more.
+const LAST_TRY_DELAY_MS = 1500;
+
 let viaSite = false;
 
 // No HTTP status = the request never got an answer. Timeouts are left out: the server was reached.
@@ -39,7 +42,9 @@ export async function withApiFallback<T>(
         viaSite = true;
         throw second;
       }
-      throw error;
+      if (!isBlocked(second)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, LAST_TRY_DELAY_MS));
+      return send(proxied);
     }
   }
 }

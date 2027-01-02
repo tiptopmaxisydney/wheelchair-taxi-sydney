@@ -41,7 +41,12 @@ export async function cmsFindMany<T>(collection: string, extraWhere: Record<stri
   return data.docs;
 }
 
+// Vulnerability scanners ask for files (/.env, /terraform.tfstate, /config.php). No CMS slug has a file
+// extension or starts with a dot, so answer "not found" without asking the CMS.
+const FILE_LIKE_SLUG = /(^|\/)\.|\.[a-z0-9_-]+$/i;
+
 export async function cmsFindOne<T>(collection: string, slug: string): Promise<T | undefined> {
+  if (FILE_LIKE_SLUG.test(slug)) return undefined;
   const docs = await cmsFindMany<T>(collection, { "where[slug][equals]": slug, limit: "1" });
   return docs[0];
 }
