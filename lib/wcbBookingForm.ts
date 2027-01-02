@@ -23,6 +23,7 @@ type WCBPlaces = {
 };
 
 type WCBMessages = {
+  quoteSent: string;
   sending: string;
   success: string;
   error: string;
@@ -819,7 +820,7 @@ export function attachBookingForm(form: HTMLFormElement, config: WCBConfig): () 
           return body;
         })
       )
-      .then((body: { data?: { booking_id?: string } }) => {
+      .then((body: { data?: { booking_id?: string }; quote_email_sent?: boolean }) => {
         form.reset();
         Array.prototype.forEach.call(form.querySelectorAll(".wcb-invalid"), (row: Element) => row.classList.remove("wcb-invalid"));
         if (pickupInput) clearPlace(pickupInput);
@@ -828,7 +829,8 @@ export function attachBookingForm(form: HTMLFormElement, config: WCBConfig): () 
         showStep(0);
         const reference = body?.data?.booking_id;
         const suffix = reference ? ` Reference: ${reference}.` : "";
-        setFeedback(config.messages.success + suffix, "success");
+        const message = body?.quote_email_sent ? config.messages.quoteSent.replace("{email}", () => payload.email) : config.messages.success;
+        setFeedback(message + suffix, "success");
         trackBookingConversion(reference);
         trackEvent("wheelchair_booking_completed", { booking_id: reference || "" });
         trackEvent("quote_completed", { booking_id: reference || "" });

@@ -31,7 +31,9 @@ export const wcbConfig = {
   },
   messages: {
     sending: "Getting your quote…",
-    success: "Thank you. Your quote request has been received and our team will confirm your booking shortly.",
+    // {email} is filled in by wcbBookingForm.ts. Shown only when the backend says the quote was emailed.
+    quoteSent: "Thank you. We have already sent your quote to {email}. Please check your inbox, and your spam folder if you can't see it. Your booking is confirmed once you pay from that email.",
+    success: "Thank you. Your quote request has been received and our team will email your quote shortly.",
     error: "We could not submit your request. Please try again or call us directly.",
     address:
       "Please choose the pickup and dropoff addresses from the suggestions so we can confirm they are inside our service area.",
