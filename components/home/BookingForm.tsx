@@ -260,6 +260,7 @@ export default function BookingForm() {
             </label>
             <input id="passengerName" name="passengerName" type="text" />
           </div>
+          <p className="wcb-send-note">We&apos;ll send your quote by email, SMS and WhatsApp.</p>
         </div>
 
         <div className="wcb-step-summary" data-step-summary />

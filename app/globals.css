@@ -1215,6 +1215,7 @@ img {
     padding-top:18px;
     border-top:1px solid #e9eef6;
 }
+.wcb-booking-form .wcb-send-note{margin:12px 0 0;font-size:14px;line-height:1.5;color:#475569}
 .wcb-booking-form .wcb-nav-button{
     flex:0 0 auto;
     min-height:var(--wcb-field-h);
