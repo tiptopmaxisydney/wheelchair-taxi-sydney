@@ -2,6 +2,7 @@ import { WCBDateTime, parseValue } from "@/lib/wcbDateTime";
 import { trackBookingConversion } from "@/lib/googleAds";
 import { trackEvent } from "@/lib/ga4";
 import { savedAddress } from "@/lib/savedAddress";
+import { dialCodeFor, splitInternational } from "@/lib/phoneCountries";
 import { getAttribution, getCurrentPage } from "@/booking-widget/utils/attribution";
 
 /**
@@ -786,7 +787,7 @@ export function attachBookingForm(form: HTMLFormElement, config: WCBConfig): () 
       coupon_id: null as string | null,
       name: (data.get("customerName") as string) || "",
       email: (data.get("customerEmail") as string) || "",
-      country_code: config.countryCode,
+      country_code: dialCodeFor(data.get("customerPhoneCountry")) || config.countryCode,
       phone: (data.get("customerPhone") as string) || "",
       booking_transfer_type: config.bookingTransferType,
       // Not an airport transfer, so these two are irrelevant to pricing but
@@ -866,6 +867,18 @@ export function attachBookingForm(form: HTMLFormElement, config: WCBConfig): () 
   toggleRecurring();
   mobilityDeviceSelect?.addEventListener("change", trackMobilityDevice);
 
+  // "+91 95108…" typed or autofilled in the phone box: pick that country and keep only the number.
+  const phoneInput = form.querySelector<HTMLInputElement>('[name="customerPhone"]');
+  const phoneCountry = form.querySelector<HTMLSelectElement>('[name="customerPhoneCountry"]');
+  function applyTypedCountry() {
+    if (!phoneInput || !phoneCountry) return;
+    const typed = splitInternational(phoneInput.value, phoneCountry.value);
+    if (!typed) return;
+    phoneCountry.value = typed.code;
+    phoneInput.value = typed.number;
+  }
+  phoneInput?.addEventListener("change", applyTypedCountry);
+
   const navHandlers = navButtons.map((button) => {
     const handler = handleNavClick(button);
     button.addEventListener("click", handler);
@@ -889,6 +902,7 @@ export function attachBookingForm(form: HTMLFormElement, config: WCBConfig): () 
     ndisBookingSelect?.removeEventListener("change", toggleNdis);
     recurringTripSelect?.removeEventListener("change", toggleRecurring);
     mobilityDeviceSelect?.removeEventListener("change", trackMobilityDevice);
+    phoneInput?.removeEventListener("change", applyTypedCountry);
     navHandlers.forEach(({ button, handler }) => button.removeEventListener("click", handler));
     form.removeEventListener("input", updateSummary);
     form.removeEventListener("change", updateSummary);

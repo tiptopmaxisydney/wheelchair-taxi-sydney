@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { attachDateTimePickers } from "@/lib/wcbDateTime";
 import { attachBookingForm } from "@/lib/wcbBookingForm";
 import { wcbConfig } from "@/lib/wcbConfig";
+import { DEFAULT_PHONE_COUNTRY, PHONE_COUNTRIES } from "@/lib/phoneCountries";
 import EmailSuggestInput from "@/components/EmailSuggestInput";
 
 export default function BookingForm() {
@@ -228,12 +229,28 @@ export default function BookingForm() {
               </label>
               <EmailSuggestInput id="customerEmail" name="customerEmail" required accentColor="#0d1b2e" />
             </div>
-            <div className="wcb-form-row">
+            <div className="wcb-form-row wcb-phone-row">
               <label className="wcb-label" htmlFor="customerPhone">
                 Phone
                 <span className="wcb-req" aria-hidden="true">*</span>
               </label>
-              <input id="customerPhone" name="customerPhone" type="tel" inputMode="tel" autoComplete="tel" required />
+              <div className="wcb-phone-field">
+                <select
+                  id="customerPhoneCountry"
+                  name="customerPhoneCountry"
+                  className="wcb-select"
+                  aria-label="Phone country code"
+                  autoComplete="off"
+                  defaultValue={DEFAULT_PHONE_COUNTRY}
+                >
+                  {PHONE_COUNTRIES.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.name} ({c.dial})
+                    </option>
+                  ))}
+                </select>
+                <input id="customerPhone" name="customerPhone" type="tel" inputMode="tel" autoComplete="tel" required />
+              </div>
             </div>
           </div>
           <div className="wcb-form-row">
